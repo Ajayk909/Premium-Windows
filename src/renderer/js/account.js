@@ -79,7 +79,7 @@ export function ytConnectDialog() {
     const d = dialog('Use your browser\'s YouTube sign-in', [
       h('p.connect-intro', 'Google doesn\'t allow signing in from inside apps, so Premium\'s player uses the sign-in you already have in Brave, Edge or Chrome. You only do this once every few weeks.'),
       step(1, 'Add the “Get cookies.txt LOCALLY” extension', 'Free and open source, from your browser\'s extension store. It saves the file on your PC and sends nothing anywhere.'),
-      step(2, 'Open youtube.com, signed in', 'A private window works best (turn on “Allow in private/incognito” for the extension): sign in there, export, then close the window so the sign-in isn't refreshed away.'),
+      step(2, 'Open youtube.com, signed in', 'A private window works best (turn on “Allow in private/incognito” for the extension): sign in there, export, then close the window so the sign-in isn\'t refreshed away.'),
       step(3, 'Click the extension → Export', 'It saves www.youtube.com_cookies.txt to Downloads.'),
       step(4, 'Choose that file here', 'Then delete it — it works like a password for your account.'),
       status,
