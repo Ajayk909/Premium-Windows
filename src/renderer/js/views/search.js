@@ -18,7 +18,7 @@ let searchInput = null;
 export function attachSearchBox(slot, ctx) {
   const input = h('input.search-input', { type: 'search', placeholder: 'Search Premium', spellcheck: false, autocomplete: 'off' });
   searchInput = input;
-  const clear = h('button.icon-btn.small.search-clear', { title: 'Clear', onclick: () => { input.value = ''; input.focus(); renderList(); clear.classList.remove('show'); } }, ic('close', 16));
+  const clear = h('button.icon-btn.small.search-clear', { title: 'Clear', onclick: () => { input.value = ''; input.focus(); showEmptyState(); clear.classList.remove('show'); } }, ic('close', 16));
   const go = h('button.search-go', { title: 'Search' }, ic('search', 20));
   const list = h('div.suggest.glass-strong');
   const box = h('div.search-box', h('span.search-icon', ic('search', 18)), input, clear, go, list);
@@ -42,23 +42,111 @@ export function attachSearchBox(slot, ctx) {
   function open() { box.classList.add('open'); }
   function close() { box.classList.remove('open'); sel = -1; }
 
-  function renderList(suggestions) {
+  // ---------- Context: what you're watching ----------
+
+  const contextCache = new Map();
+
+  function watching() {
+    const v = nav.current?.();
+    return v && v.title && !v.isShort ? v : null;
+  }
+
+  function cleanChannel(name) {
+    return (name || '').replace(/VEVO$/i, '').replace(/ - Topic$/i, '').replace(/\b(official|music|channel|tv)\b/gi, '').replace(/\s+/g, ' ').trim();
+  }
+
+  function titleKeywords(title) {
+    return (title || '')
+      .replace(/\(.*?\)|\[.*?\]|\{.*?\}/g, ' ')
+      .replace(/\b(official|music|video|audio|lyrics?|lyric|hd|4k|8k|visuali[sz]er|live|ft\.?|feat\.?|full|episode|ep\.?)\b/gi, ' ')
+      .replace(/[|•–—].*$/, ' ')
+      .replace(/[^\p{L}\p{N}\s'&-]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .split(' ')
+      .slice(0, 4)
+      .join(' ');
+  }
+
+  function tokens(v) {
+    const words = `${cleanChannel(v.channel)} ${titleKeywords(v.title)}`.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
+    return new Set(words);
+  }
+
+  /** Searches related to the video that's playing (shown when the box is empty). */
+  async function contextSuggestions(v) {
+    if (contextCache.has(v.id)) return contextCache.get(v.id);
+    const ch = cleanChannel(v.channel);
+    const kw = titleKeywords(v.title);
+    const [a, b] = await Promise.all([
+      ch ? api.call('yt:suggest', ch).catch(() => []) : [],
+      kw ? api.call('yt:suggest', kw).catch(() => []) : []
+    ]);
+    const out = [];
+    const seen = new Set();
+    const push = (t) => { const k = t.toLowerCase(); if (t && !seen.has(k)) { seen.add(k); out.push(t); } };
+    if (ch) push(ch);
+    for (let i = 0; i < 6; i++) { if (a[i]) push(a[i]); if (b[i]) push(b[i]); }
+    const list = out.slice(0, 7);
+    contextCache.set(v.id, list);
+    return list;
+  }
+
+  /** While typing: YouTube's suggestions, nudged toward what you're watching. */
+  async function typedSuggestions(q) {
+    const v = watching();
+    const ch = v ? cleanChannel(v.channel) : '';
+    const wantContext = v && ch && q.length >= 2 && !q.toLowerCase().includes(ch.toLowerCase().split(' ')[0]);
+    const [base, ctxList] = await Promise.all([
+      api.call('yt:suggest', q).catch(() => []),
+      wantContext ? api.call('yt:suggest', `${q} ${ch}`).catch(() => []) : []
+    ]);
+    if (!v) return base.map((t) => ({ t }));
+    const tk = tokens(v);
+    const score = (t) => t.toLowerCase().split(/\s+/).filter((w) => tk.has(w)).length;
+    const merged = [];
+    const seen = new Set();
+    const add = (t, context) => { const k = t.toLowerCase(); if (!seen.has(k) && k.startsWith(q.toLowerCase().slice(0, 2))) { seen.add(k); merged.push({ t, context }); } };
+    ctxList.slice(0, 3).forEach((t) => add(t, true));
+    [...base].sort((x, y) => score(y) - score(x)).forEach((t) => add(t, score(t) > 0));
+    return merged;
+  }
+
+  function renderList(suggestions, contextItems) {
     list.innerHTML = '';
     const q = input.value.trim();
-    const recent = library.recentSearches.filter((r) => !q || r.toLowerCase().startsWith(q.toLowerCase())).slice(0, q ? 3 : 8);
+    const recent = library.recentSearches.filter((r) => !q || r.toLowerCase().startsWith(q.toLowerCase())).slice(0, q ? 3 : (contextItems?.length ? 4 : 8));
+    const has = (t) => recent.some((r) => r.toLowerCase() === t.toLowerCase());
     items = [
       ...recent.map((t) => ({ t, recent: true })),
-      ...(suggestions || []).filter((s) => !recent.some((r) => r.toLowerCase() === s.toLowerCase())).map((t) => ({ t }))
+      ...(contextItems || []).filter((t) => !has(t)).map((t) => ({ t, context: true, header: true })),
+      ...(suggestions || []).map((x) => (typeof x === 'string' ? { t: x } : x)).filter((x) => !has(x.t))
     ].slice(0, 12);
+    let headerShown = false;
+    const v = watching();
     items.forEach((it, i) => {
-      const row = h('div.suggest-row' + (i === sel ? '.sel' : ''),
-        ic(it.recent ? 'history' : 'search', 17),
+      if (it.header && !headerShown && v) {
+        headerShown = true;
+        list.append(h('div.suggest-head', ic('play', 12), `Because you're watching ${v.title.length > 48 ? v.title.slice(0, 46) + '…' : v.title}`));
+      }
+      const row = h('div.suggest-row' + (i === sel ? '.sel' : '') + (it.context ? '.context' : ''),
+        ic(it.recent ? 'history' : it.context ? 'sparkle' : 'search', 17),
         h('span.suggest-text', highlight(it.t, q)),
-        it.recent ? h('button.suggest-remove', { title: 'Remove', onmousedown: (e) => { e.preventDefault(); e.stopPropagation(); lib.removeSearch(it.t); renderList(suggestions); } }, 'Remove') : null);
+        it.recent ? h('button.suggest-remove', { title: 'Remove', onmousedown: (e) => { e.preventDefault(); e.stopPropagation(); lib.removeSearch(it.t); renderList(suggestions, contextItems); } }, 'Remove') : null);
       row.addEventListener('mousedown', (e) => { e.preventDefault(); input.value = it.t; submit(it.t); });
+      row.dataset.index = String(i);
       list.append(row);
     });
     box.classList.toggle('has-items', items.length > 0);
+  }
+
+  async function showEmptyState() {
+    renderList();
+    const v = watching();
+    if (!v) return;
+    const my = ++reqId;
+    const ctxItems = await contextSuggestions(v).catch(() => []);
+    if (my === reqId && document.activeElement === input && !input.value.trim()) renderList(null, ctxItems);
   }
 
   function highlight(text, q) {
@@ -68,19 +156,19 @@ export function attachSearchBox(slot, ctx) {
     return span;
   }
 
-  input.addEventListener('focus', () => { open(); renderList(); });
+  input.addEventListener('focus', () => { open(); if (input.value.trim()) renderList(); else showEmptyState(); });
   input.addEventListener('blur', () => setTimeout(close, 120));
   input.addEventListener('input', () => {
     clear.classList.toggle('show', !!input.value);
     sel = -1;
     open();
-    renderList();
     clearTimeout(timer);
     const q = input.value.trim();
-    if (!q) return;
+    if (!q) { showEmptyState(); return; }
+    renderList();
     const my = ++reqId;
     timer = setTimeout(async () => {
-      const s = await api.call('yt:suggest', q).catch(() => []);
+      const s = await typedSuggestions(q).catch(() => []);
       if (my === reqId && document.activeElement === input) renderList(s);
     }, 140);
   });
@@ -90,7 +178,7 @@ export function attachSearchBox(slot, ctx) {
     else if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); sel = sel <= 0 ? items.length - 1 : sel - 1; input.value = items[sel].t; markSel(); }
     else if (e.key === 'Escape') { input.blur(); }
   });
-  function markSel() { [...list.children].forEach((r, i) => r.classList.toggle('sel', i === sel)); }
+  function markSel() { list.querySelectorAll('.suggest-row').forEach((r) => r.classList.toggle('sel', +r.dataset.index === sel)); }
   go.addEventListener('click', () => submit());
 }
 

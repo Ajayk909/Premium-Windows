@@ -6,6 +6,7 @@ import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import * as yt from './innertube.js';
 import * as ytsession from './ytsession.js';
+import * as ytaccount from './ytaccount.js';
 import * as roku from './roku.js';
 import * as google from './google.js';
 import { Store } from './store.js';
@@ -116,6 +117,7 @@ function registerIpc() {
   handle('yt:dislikes', (id) => yt.dislikes(id));
   handle('yt:resolve', (url) => yt.resolve(url));
   handle('yt:playlist', (id, cont) => yt.playlist(id, cont));
+  handle('yt:home', (cont) => yt.home(cont));
 
   // Streams
 
@@ -135,10 +137,19 @@ async function registerMockIpc() {
   handle('yt:dislikes', () => ({ likes: 48000, dislikes: 312 }));
   handle('yt:resolve', (u) => yt.resolve(u));
   handle('yt:playlist', () => ({ title: 'Mock playlist', items: mock.search('x').items, continuation: null }));
+  handle('yt:home', () => ({ items: mock.search('home').items, continuation: null }));
   registerSharedIpc();
 }
 
 function registerSharedIpc() {
+  // YouTube sign-in inside the player (stops bot checks, personal recommendations)
+  handle('ytacct:status', async () => ({ signedIn: await ytaccount.isSignedIn(), profile: MOCK ? null : await yt.account() }));
+  handle('ytacct:signIn', async () => {
+    const ok = await ytaccount.signIn(win);
+    return { signedIn: ok, profile: ok ? await yt.account() : null };
+  });
+  handle('ytacct:signOut', () => ytaccount.signOut());
+
   // Google account (same sign-in as the iPhone app)
   handle('google:status', () => google.status());
   handle('google:signIn', () => google.signIn());

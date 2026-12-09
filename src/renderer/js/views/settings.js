@@ -3,7 +3,7 @@ import { h, ic, api, toast, toggle, avatar, dialog } from '../ui.js';
 import { settings, set, library, lib } from '../state.js';
 import { importTakeout } from './subs.js';
 import { castDialog } from './cast.js';
-import { account, onAccount, signIn, signOut, importAll, cancel } from '../account.js';
+import { account, onAccount, signIn, signOut, importAll, cancel, ytAccount, ytSignIn, ytSignOut } from '../account.js';
 
 const THEMES = [
   { id: 'pearl', name: 'Pearl Glass', sub: 'Default' },
@@ -143,6 +143,15 @@ export function settingsView(_params, ctx) {
               : h('button.btn.google', { onclick: () => signIn() }, googleMark(18), 'Sign in with Google')));
       }
       if (account.status) g.append(h('div.account-status' + (account.busy ? '.busy' : ''), account.busy ? h('span.spinner.tiny') : null, account.status));
+      // YouTube sign-in inside the player.
+      const yp = ytAccount.profile;
+      g.append(row('YouTube in the player',
+        ytAccount.signedIn
+          ? `Signed in${yp?.name ? ' as ' + yp.name : ''}${yp?.handle ? ' (' + yp.handle + ')' : ''}. No bot checks, and Home and Up next are your own recommendations.`
+          : 'Sign in once to stop “confirm you’re not a bot” and get your own recommendations on Home and Up next.',
+        ytAccount.signedIn
+          ? h('button.btn.ghost.small', { onclick: () => { if (confirm('Sign out of YouTube in the player?')) ytSignOut(); } }, 'Sign out')
+          : h('button.btn.primary.small', { disabled: ytAccount.busy, onclick: () => ytSignIn() }, ic('you', 16), ytAccount.busy ? 'Waiting…' : 'Sign in to YouTube')));
     };
     draw();
     const off = onAccount(() => { if (g.isConnected) draw(); else off(); });

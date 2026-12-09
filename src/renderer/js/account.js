@@ -5,6 +5,51 @@ import { lib, settings, set, emit, on } from './state.js';
 
 export const account = { signedIn: false, profile: null, busy: false, status: null };
 
+/** YouTube sign-in inside the player (separate from the Google import above). */
+export const ytAccount = { signedIn: false, profile: null, busy: false };
+const reloadHooks = new Set();
+export const onPlayerAccountChange = (fn) => { reloadHooks.add(fn); return () => reloadHooks.delete(fn); };
+
+export async function loadYt() {
+  try {
+    const s = await api.call('ytacct:status');
+    ytAccount.signedIn = !!s.signedIn;
+    ytAccount.profile = s.profile || null;
+  } catch {}
+  changed();
+}
+
+export async function ytSignIn() {
+  if (ytAccount.busy) return false;
+  ytAccount.busy = true;
+  changed();
+  try {
+    const r = await api.call('ytacct:signIn');
+    ytAccount.signedIn = !!r.signedIn;
+    ytAccount.profile = r.profile || null;
+    if (r.signedIn) {
+      toast(`Signed in to YouTube${r.profile?.name ? ' as ' + r.profile.name : ''}`);
+      reloadHooks.forEach((fn) => fn());
+    }
+    return !!r.signedIn;
+  } catch (e) {
+    toast(String(e.message || e));
+    return false;
+  } finally {
+    ytAccount.busy = false;
+    changed();
+  }
+}
+
+export async function ytSignOut() {
+  await api.call('ytacct:signOut').catch(() => {});
+  ytAccount.signedIn = false;
+  ytAccount.profile = null;
+  changed();
+  reloadHooks.forEach((fn) => fn());
+  toast('Signed out of YouTube in the player');
+}
+
 function changed() { emit('account'); }
 export const onAccount = (fn) => on('account', fn);
 
@@ -81,6 +126,7 @@ export async function importAll(quiet = false) {
 
 /** At launch: keep the profile fresh and, once a day, pick up new subscriptions. */
 export async function refreshOnLaunch() {
+  loadYt();
   await load();
   if (!account.signedIn) return;
   api.call('google:profile').then((p) => { if (p) { account.profile = p; changed(); } }).catch(() => {});

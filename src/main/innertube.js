@@ -1,17 +1,23 @@
 // Talks to YouTube's own web API (the one youtube.com uses) for search, feeds, channels,
 // video pages and comments. Ported from the iPhone app's InnerTube.swift so both apps parse
-// YouTube the same proven way. Stream URLs come from streams.js.
-import { net } from 'electron';
+// YouTube the same proven way. Videos themselves play in YouTube's own player (engine).
+//
+// When you've signed in to YouTube in the player, these requests go out as your account
+// (same cookies as the player), so Home, Up next and autoplay are your real recommendations.
+import { net, session } from 'electron';
+import { PARTITION } from './ytsession.js';
+import { authHeaders } from './ytaccount.js';
 
 const CLIENT_VERSION = '2.20251110.01.00';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36';
 const REGION = (Intl.DateTimeFormat().resolvedOptions().locale.split('-')[1] || 'CA').toUpperCase();
 
-async function fetchWithTimeout(url, opts = {}, ms = 20000) {
+async function fetchWithTimeout(url, opts = {}, ms = 20000, viaPlayer = false) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
   try {
-    return await net.fetch(url, { ...opts, signal: ctrl.signal });
+    const f = viaPlayer ? session.fromPartition(PARTITION).fetch.bind(session.fromPartition(PARTITION)) : net.fetch;
+    return await f(url, { ...opts, signal: ctrl.signal, ...(viaPlayer ? { credentials: 'include' } : {}) });
   } finally {
     clearTimeout(t);
   }
@@ -19,6 +25,7 @@ async function fetchWithTimeout(url, opts = {}, ms = 20000) {
 
 async function post(endpoint, body) {
   const payload = { ...body, context: { client: { clientName: 'WEB', clientVersion: CLIENT_VERSION, hl: 'en', gl: REGION } } };
+  const auth = await authHeaders().catch(() => null);
   const res = await fetchWithTimeout(`https://www.youtube.com/youtubei/v1/${endpoint}?prettyPrint=false`, {
     method: 'POST',
     headers: {
@@ -27,10 +34,10 @@ async function post(endpoint, body) {
       'X-YouTube-Client-Version': CLIENT_VERSION,
       'Origin': 'https://www.youtube.com',
       'User-Agent': UA,
-      'Cookie': 'SOCS=CAI'
+      ...(auth || { Cookie: 'SOCS=CAI' })
     },
     body: JSON.stringify(payload)
-  });
+  }, 20000, !!auth);
   if (!res.ok) throw new Error(`YouTube answered ${res.status}`);
   const json = await res.json();
   if (!json || typeof json !== 'object') throw new Error('YouTube sent something unexpected.');
@@ -62,11 +69,33 @@ export async function search(query, filter = 'none', continuation = null) {
 export async function suggestions(query) {
   if (!query) return [];
   try {
-    const res = await fetchWithTimeout(`https://suggestqueries-clients6.youtube.com/complete/search?client=firefox&ds=yt&hl=en&q=${encodeURIComponent(query)}`, {}, 5000);
+    const signedIn = !!(await authHeaders().catch(() => null));
+    const res = await fetchWithTimeout(`https://suggestqueries-clients6.youtube.com/complete/search?client=firefox&ds=yt&hl=en&gl=${REGION}&q=${encodeURIComponent(query)}`, {}, 5000, signedIn);
     const arr = await res.json();
     return Array.isArray(arr?.[1]) ? arr[1].slice(0, 10) : [];
   } catch {
     return [];
+  }
+}
+
+// ---------- Home (your YouTube recommendations when signed in) ----------
+
+export async function home(continuation = null) {
+  const json = await post('browse', continuation ? { continuation } : { browseId: 'FEwhat_to_watch' });
+  const items = P.videos(json);
+  return { items, continuation: P.lastContinuation(json) };
+}
+
+/** Name, handle and photo of the account signed in to the player, if any. */
+export async function account() {
+  if (!(await authHeaders().catch(() => null))) return null;
+  try {
+    const json = await post('account/account_menu', {});
+    const a = P.first('activeAccountHeaderRenderer', json);
+    if (!a) return { name: 'Signed in', handle: null, avatar: null };
+    return { name: P.text(a.accountName) || 'Signed in', handle: P.text(a.channelHandle) || null, avatar: P.lastURL(P.dig(a, 'accountPhoto', 'thumbnails')) };
+  } catch {
+    return { name: 'Signed in', handle: null, avatar: null };
   }
 }
 
@@ -138,6 +167,30 @@ export async function details(id) {
   let related = P.videos(secondaryResults || {}).filter((v) => v.id !== id);
   if (!related.length) related = P.videos(json).filter((v) => v.id !== id);
 
+  // YouTube's own autoplay pick for this video (what youtube.com would play next).
+  const autoplayId = P.dig(json, 'contents', 'twoColumnWatchNextResults', 'autoplay', 'autoplay', 'sets', 0, 'autoplayVideo', 'watchEndpoint', 'videoId')
+    || P.dig(json, 'playerOverlays', 'playerOverlayRenderer', 'autoplay', 'playerOverlayAutoplayRenderer', 'videoId')
+    || P.firstString('videoId', P.first('autoplayVideo', json) || {});
+  let autoplay = null;
+  if (autoplayId && autoplayId !== id) {
+    autoplay = related.find((v) => v.id === autoplayId) || null;
+    if (!autoplay) {
+      const o = P.dig(json, 'playerOverlays', 'playerOverlayRenderer', 'autoplay', 'playerOverlayAutoplayRenderer') || {};
+      autoplay = {
+        id: autoplayId,
+        title: P.text(o.videoTitle) || '',
+        channel: P.text(o.byline) || '',
+        channelId: null,
+        thumbnail: P.lastURL(P.dig(o, 'background', 'thumbnails')) || `https://i.ytimg.com/vi/${autoplayId}/hqdefault.jpg`,
+        duration: P.text(P.dig(o, 'thumbnailOverlays', 0, 'thumbnailOverlayTimeStatusRenderer', 'text')) || null,
+        views: P.text(o.shortViewCountText) || null,
+        published: P.text(o.publishedTimeText) || null
+      };
+    }
+    if (autoplay.title) related = [autoplay, ...related.filter((v) => v.id !== autoplayId)];
+    else autoplay = null;
+  }
+
   let token = null;
   const section = P.all('itemSectionRenderer', json).find((s) => s.sectionIdentifier === 'comment-item-section' || s.targetId === 'comments-section');
   if (section) token = P.firstString('token', section);
@@ -151,7 +204,7 @@ export async function details(id) {
 
   return {
     video: { id, title, channel: channel?.name || '', channelId: channel?.id || null, channelAvatar: channel?.avatar || null, views: shortViews, published: date },
-    description, views, date, fullDate, likes, channel, chapters, related,
+    description, views, date, fullDate, likes, channel, chapters, related, autoplay,
     commentsToken: token, commentCount
   };
 }

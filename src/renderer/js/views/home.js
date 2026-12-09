@@ -1,7 +1,7 @@
 // Home: greeting, chips, and a mixed feed from your subscriptions and what you watch.
 import { h, ic, api, videoCard, shortTile, chips, loadingGrid, emptyState, infinite } from '../ui.js';
 import { library, settings, allowed } from '../state.js';
-import { account } from '../account.js';
+import { account, ytAccount, onAccount } from '../account.js';
 
 const CHIPS = ['All', 'Music', 'Gaming', 'Podcasts', 'Live', 'News', 'Tech', 'Cooking', 'Sports', 'Comedy', 'Science', 'Recently uploaded'];
 const STARTER = ['trending today', 'new music video', 'tech review', 'gaming highlights', 'podcast clips', 'travel vlog', 'cooking recipe', 'science explained', 'comedy sketch', 'documentary'];
@@ -19,6 +19,7 @@ export function homeView() {
   let seeds = [];
   let shelfShown = false;
   let loadToken = 0;
+  let homeFeed = false; // continuation belongs to your YouTube Home (signed in) rather than a search
 
   const greet = h('div.greeting');
   const grid = h('div.grid');
@@ -59,6 +60,7 @@ export function homeView() {
     const my = ++loadToken;
     items = [];
     continuation = null;
+    homeFeed = false;
     shelfShown = false;
     grid.innerHTML = '';
     tail.innerHTML = '';
@@ -66,7 +68,8 @@ export function homeView() {
     status.append(loadingGrid(12));
     renderGreeting();
     try {
-      if (chip === 'All') await loadMixed(my);
+      if (chip === 'All' && ytAccount.signedIn && await loadHome(my)) { /* your YouTube Home */ }
+      else if (chip === 'All') await loadMixed(my);
       else {
         const q = chip === 'Live' ? 'live now' : chip === 'Recently uploaded' ? 'new today' : chip.toLowerCase();
         const page = await api.call('yt:search', q, chip === 'Live' ? 'live' : chip === 'Recently uploaded' ? 'today' : 'none');
@@ -84,7 +87,36 @@ export function homeView() {
     }
   }
 
+  // Signed in to YouTube in the player: Home is your real YouTube Home, with fresh uploads from
+  // your Premium subscriptions mixed in.
+  async function loadHome(my) {
+    try {
+      const subs = shuffle(library.subscriptions).slice(0, 8);
+      const [page, fromSubs] = await Promise.all([
+        api.call('yt:home'),
+        subs.length ? api.call('yt:latestMany', subs, 2).catch(() => []) : Promise.resolve([])
+      ]);
+      if (my !== loadToken) return true;
+      const mine = page.items.filter((v) => !v.isShort);
+      if (mine.length < 6) return false;
+      const extra = fromSubs.filter((v) => !v.isShort && Date.now() - (v.publishedAt || 0) < 3 * 86400e3);
+      const merged = [];
+      while (mine.length || extra.length) {
+        merged.push(...mine.splice(0, 4));
+        if (extra.length) merged.push(extra.shift());
+      }
+      status.innerHTML = '';
+      add(merged);
+      continuation = page.continuation;
+      homeFeed = true;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async function loadMixed(my) {
+    homeFeed = false;
     const subs = shuffle(library.subscriptions).slice(0, 10);
     const pool = new Set();
     library.history.slice(0, 30).forEach((v) => v.channel && pool.add(v.channel));
@@ -115,7 +147,8 @@ export function homeView() {
     const my = loadToken;
     try {
       let page;
-      if (continuation) page = await api.call('yt:search', '', 'none', continuation);
+      if (continuation && homeFeed) page = await api.call('yt:home', continuation);
+      else if (continuation) page = await api.call('yt:search', '', 'none', continuation);
       else if (chip === 'All' && seeds.length) page = await api.call('yt:search', seeds.shift());
       else return false;
       if (my !== loadToken) return;
@@ -146,6 +179,12 @@ export function homeView() {
   }
 
   refresh();
+
+  // Once the player turns out to be signed in to YouTube, switch Home to your recommendations.
+  let usedHome = ytAccount.signedIn;
+  onAccount(() => {
+    if (ytAccount.signedIn !== usedHome && !ytAccount.busy) { usedHome = ytAccount.signedIn; if (chip === 'All') refresh(); }
+  });
 
   return {
     el,

@@ -186,7 +186,15 @@ export function watchView(params) {
     const list = (d.related || []).filter(allowed);
     if (!list.length) { side.append(h('p.faded.pad', 'Nothing related found.')); return; }
     const box = h('div.related');
-    for (const r of list) box.append(videoRow(r));
+    const pick = P.queue.length > 1 ? null : player.nextVideo();
+    for (const r of list) {
+      const row = videoRow(r);
+      if (pick && r.id === pick.id) {
+        row.classList.add('autoplay-next');
+        row.querySelector('.vrow-text')?.prepend(h('span.autoplay-tag', ic('play', 10), settings.autoplay ? 'Plays next' : 'Up next'));
+        box.prepend(row);
+      } else box.append(row);
+    }
     side.append(box);
   }
 

@@ -105,6 +105,23 @@ export function stop() {
   s = { ...s, paused: true, t: 0 };
 }
 
+/** Start the player page fresh (after signing in or out), carrying on where the video was. */
+export function reset() {
+  const id = wantId;
+  const at = media.currentTime;
+  const wasPlaying = !s.paused;
+  loaded = false;
+  apiReady = false;
+  queue = [];
+  if (id) {
+    load(id, { start: at });
+    if (!wasPlaying) run('__prm.pause()');
+  } else {
+    webview.src = 'https://www.youtube.com/';
+    loaded = false;
+  }
+}
+
 export function setQuality(height) { run(`__prm.quality(${JSON.stringify(height ? qualityName(height) : 'auto')})`); }
 export function setCaptions(track, size = 0) { run(`__prm.captions(${JSON.stringify(track ? track.lang + (track.auto ? ':asr' : '') : null)}, ${+size})`); }
 export function setLoop(on) { run(`__prm.loop(${!!on})`); }

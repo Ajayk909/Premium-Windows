@@ -1038,3 +1038,17 @@ body.on-shorts .mini { opacity: 0; pointer-events: none; transform: translateY(c
 .player-extra .short-channel { pointer-events: auto; }
 .player.in-short.paused .player-extra .short-paused { opacity: 1; }
 .player.in-short .player-flash { display: none; }
+
+/* ---------- Up next pick ---------- */
+.vrow.autoplay-next { background: var(--glass-strong); box-shadow: inset 0 0 0 1px var(--stroke-top); margin-bottom: 6px; }
+.autoplay-tag { display: inline-flex; align-items: center; gap: 4px; width: fit-content; font-size: 10.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--ink2); margin-bottom: 1px; }
+[data-theme="pearl"] .vrow.autoplay-next, .dark .vrow.autoplay-next { position: relative; }
+[data-theme="pearl"] .vrow.autoplay-next::after, .dark .vrow.autoplay-next::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; background: var(--rainbow); pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: .8;
+}
+.suggest-head { display: flex; align-items: center; gap: 8px; padding: 8px 16px 4px; font-size: 11.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suggest-row.context .ic { color: var(--ink2); }
+/* The title bar is already a blur layer, so the dropdown inside it can't blur what's behind;
+   give it a near-solid fill so a playing video never shows through. */
+.titlebar .suggest { background: var(--bg-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
