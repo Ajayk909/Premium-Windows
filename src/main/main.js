@@ -149,6 +149,15 @@ function registerSharedIpc() {
     return { signedIn: ok, profile: ok ? await yt.account() : null };
   });
   handle('ytacct:signOut', () => ytaccount.signOut());
+  handle('ytacct:importCookies', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+      title: 'Choose the cookies.txt you exported from YouTube', properties: ['openFile'],
+      filters: [{ name: 'Cookies file', extensions: ['txt'] }]
+    });
+    if (canceled || !filePaths?.[0]) return null;
+    const r = await ytaccount.importCookiesFile(await fs.readFile(filePaths[0], 'utf8'));
+    return { ...r, profile: r.signedIn && !MOCK ? await yt.account() : null };
+  });
 
   // Google account (same sign-in as the iPhone app)
   handle('google:status', () => google.status());

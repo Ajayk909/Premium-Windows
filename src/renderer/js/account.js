@@ -1,6 +1,6 @@
 // Google account in the app: sign in, import from YouTube, stay in sync, sign out.
 // The OAuth work happens in the main process (src/main/google.js); this keeps the UI in step.
-import { api, toast } from './ui.js';
+import { api, toast, h, ic, dialog } from './ui.js';
 import { lib, settings, set, emit, on } from './state.js';
 
 export const account = { signedIn: false, profile: null, busy: false, status: null };
@@ -39,6 +39,53 @@ export async function ytSignIn() {
     ytAccount.busy = false;
     changed();
   }
+}
+
+/**
+ * Google blocks signing in from inside apps, so the player borrows your sign-in from your own
+ * browser instead: you export youtube.com's cookies to a file there and pick it here.
+ * Resolves true once the player is signed in.
+ */
+export function ytConnectDialog() {
+  return new Promise((resolve) => {
+    let finished = false;
+    const step = (n, title, body) => h('div.connect-step', h('span.connect-num', String(n)), h('div', h('b', title), body ? h('p', body) : null));
+    const status = h('div.connect-status');
+    const choose = h('button.btn.primary', { onclick: async () => {
+      choose.disabled = true;
+      try {
+        const r = await api.call('ytacct:importCookies');
+        if (!r) return;
+        if (r.signedIn) {
+          ytAccount.signedIn = true;
+          ytAccount.profile = r.profile || null;
+          changed();
+          reloadHooks.forEach((fn) => fn());
+          toast(`Player signed in to YouTube${r.profile?.name ? ' as ' + r.profile.name : ''}`);
+          finished = true;
+          d.close();
+          resolve(true);
+        } else {
+          status.textContent = r.imported
+            ? 'That file has YouTube cookies, but not a signed-in session. Make sure you\'re signed in on youtube.com, then export again.'
+            : 'No YouTube cookies in that file. Export it while youtube.com is the open tab.';
+        }
+      } catch (e) {
+        status.textContent = String(e.message || e);
+      } finally {
+        choose.disabled = false;
+      }
+    } }, ic('upload', 18), 'Choose cookies.txt');
+    const d = dialog('Use your browser\'s YouTube sign-in', [
+      h('p.connect-intro', 'Google doesn\'t allow signing in from inside apps, so Premium\'s player uses the sign-in you already have in Brave, Edge or Chrome. You only do this once every few weeks.'),
+      step(1, 'Add the “Get cookies.txt LOCALLY” extension', 'Free and open source, from your browser\'s extension store. It saves the file on your PC and sends nothing anywhere.'),
+      step(2, 'Open youtube.com, signed in', 'A private window works best (turn on “Allow in private/incognito” for the extension): sign in there, export, then close the window so the sign-in isn't refreshed away.'),
+      step(3, 'Click the extension → Export', 'It saves www.youtube.com_cookies.txt to Downloads.'),
+      step(4, 'Choose that file here', 'Then delete it — it works like a password for your account.'),
+      status,
+      h('div.dialog-actions', h('button.btn.ghost', { onclick: () => d.close() }, 'Cancel'), choose)
+    ], { wide: true, onClose: () => { if (!finished) resolve(false); } });
+  });
 }
 
 export async function ytSignOut() {

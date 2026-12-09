@@ -82,6 +82,41 @@ export function signIn(parent) {
   });
 }
 
+/**
+ * Bring your YouTube sign-in over from your own browser: the cookies.txt file you exported
+ * yourself (Netscape format, e.g. with the "Get cookies.txt LOCALLY" extension). Only
+ * youtube.com / google.com cookies are read; the file isn't kept.
+ */
+export async function importCookiesFile(text) {
+  const jar = ses().cookies;
+  let n = 0;
+  for (let line of String(text).split(/\r?\n/)) {
+    let httpOnly = false;
+    if (line.startsWith('#HttpOnly_')) { httpOnly = true; line = line.slice(10); }
+    if (!line || line.startsWith('#')) continue;
+    const parts = line.split('\t');
+    if (parts.length < 7) continue;
+    const [domain, , path, secure, expiry, name, ...rest] = parts;
+    const host = domain.replace(/^\./, '');
+    if (!/(^|\.)(youtube|google)\.com$/.test(host)) continue;
+    try {
+      await jar.set({
+        url: `https://${host}${path || '/'}`,
+        name,
+        value: rest.join('\t'),
+        domain: domain.startsWith('.') ? domain : undefined,
+        path: path || '/',
+        secure: secure === 'TRUE' || /^__(Secure|Host)-/.test(name),
+        httpOnly,
+        expirationDate: +expiry > 0 ? +expiry : Math.floor(Date.now() / 1000) + 365 * 86400,
+        sameSite: 'no_restriction'
+      });
+      n++;
+    } catch {}
+  }
+  return { imported: n, signedIn: await isSignedIn() };
+}
+
 export async function signOut() {
   await ses().clearStorageData({ storages: ['cookies', 'localstorage', 'indexdb', 'serviceworkers', 'cachestorage'] }).catch(() => {});
   // Keep the cookie-consent answer so the player doesn't show the consent page.

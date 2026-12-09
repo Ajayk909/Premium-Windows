@@ -4,7 +4,7 @@
 import { h, ic, api, toast, formatTime, menu, closeMenu, nav, thumb } from './ui.js';
 import { settings, set, lib, library } from './state.js';
 import * as engine from './engine.js';
-import { ytAccount, ytSignIn, onPlayerAccountChange } from './account.js';
+import { ytAccount, ytConnectDialog, onPlayerAccountChange } from './account.js';
 
 const listeners = new Map();
 function emit(evt, payload) { for (const fn of listeners.get(evt) || []) { try { fn(payload); } catch (e) { console.error(e); } } }
@@ -201,7 +201,7 @@ function showError(message) {
     h('p', friendly(message)),
     h('div.player-error-actions',
       needsSignIn(message) && !ytAccount.signedIn
-        ? h('button.btn.light', { onclick: async () => { if (await ytSignIn()) play(P.current, { force: true, startAt: video.currentTime || undefined }); } }, ic('you', 18), 'Sign in to YouTube')
+        ? h('button.btn.light', { onclick: async () => { if (await ytConnectDialog()) play(P.current, { force: true, startAt: video.currentTime || undefined }); } }, ic('you', 18), 'Sign in to YouTube')
         : h('button.btn.light', { onclick: () => play(P.current, { force: true }) }, ic('refresh', 18), 'Try again'),
       h('button.btn.ghost-light', { onclick: () => api.call('app:open', `https://www.youtube.com/watch?v=${P.current.id}`) }, ic('external', 18), 'Open on YouTube'))
   );
@@ -221,7 +221,7 @@ onPlayerAccountChange(() => {
 function friendly(m) {
   m = String(m || '');
   if (/sign in to confirm your age|age-restricted|inappropriate/i.test(m)) return ytAccount.signedIn ? 'This video is age-restricted on your account.' : 'YouTube asks you to sign in to confirm your age for this one.';
-  if (/not a bot/i.test(m)) return ytAccount.signedIn ? 'YouTube wants to check you\'re not a bot. Open it on YouTube once, then try again.' : 'YouTube is asking signed-out players to prove they\'re not a bot. Sign in to YouTube once and it stops.';
+  if (/not a bot/i.test(m)) return ytAccount.signedIn ? 'YouTube wants to check you\'re not a bot. Open it on YouTube once, then try again.' : 'YouTube is asking signed-out players to prove they\'re not a bot. Give the player your browser\'s YouTube sign-in once and it stops.';
   if (/private/i.test(m)) return 'This video is private.';
   if (/unavailable|removed|terminated|deleted/i.test(m)) return 'YouTube says this video isn\'t available.';
   if (/couldn't reach|internet|network/i.test(m)) return 'Check your internet connection.';

@@ -3,7 +3,7 @@ import { h, ic, api, toast, toggle, avatar, dialog } from '../ui.js';
 import { settings, set, library, lib } from '../state.js';
 import { importTakeout } from './subs.js';
 import { castDialog } from './cast.js';
-import { account, onAccount, signIn, signOut, importAll, cancel, ytAccount, ytSignIn, ytSignOut } from '../account.js';
+import { account, onAccount, signIn, signOut, importAll, cancel, ytAccount, ytConnectDialog, ytSignOut } from '../account.js';
 
 const THEMES = [
   { id: 'pearl', name: 'Pearl Glass', sub: 'Default' },
@@ -151,7 +151,7 @@ export function settingsView(_params, ctx) {
           : 'Sign in once to stop “confirm you’re not a bot” and get your own recommendations on Home and Up next.',
         ytAccount.signedIn
           ? h('button.btn.ghost.small', { onclick: () => { if (confirm('Sign out of YouTube in the player?')) ytSignOut(); } }, 'Sign out')
-          : h('button.btn.primary.small', { disabled: ytAccount.busy, onclick: () => ytSignIn() }, ic('you', 16), ytAccount.busy ? 'Waiting…' : 'Sign in to YouTube')));
+          : h('button.btn.primary.small', { onclick: () => ytConnectDialog() }, ic('you', 16), 'Use my browser\'s sign-in')));
     };
     draw();
     const off = onAccount(() => { if (g.isConnected) draw(); else off(); });

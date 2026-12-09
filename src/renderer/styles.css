@@ -1052,3 +1052,11 @@ body.on-shorts .mini { opacity: 0; pointer-events: none; transform: translateY(c
 /* The title bar is already a blur layer, so the dropdown inside it can't blur what's behind;
    give it a near-solid fill so a playing video never shows through. */
 .titlebar .suggest { background: var(--bg-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* ---------- Connect YouTube (browser sign-in) ---------- */
+.connect-intro { color: var(--ink2); line-height: 1.5; margin-bottom: 6px; }
+.connect-step { display: flex; gap: 14px; padding: 10px 0; border-top: 1px solid var(--divider); }
+.connect-step p { color: var(--ink2); font-size: 13px; line-height: 1.45; margin-top: 3px; }
+.connect-num { width: 26px; height: 26px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 13px; }
+.connect-status:empty { display: none; }
+.connect-status { padding: 10px 14px; border-radius: 14px; background: var(--hover); color: var(--ink); font-size: 13px; line-height: 1.45; }
