@@ -66,16 +66,52 @@ export async function search(query, filter = 'none', continuation = null) {
   return { items, channels, continuation: P.lastContinuation(json) };
 }
 
+// Search suggestions. YouTube serves these from a few endpoints in slightly different formats
+// (plain JSON, JSON with [text, type, …] entries, or a JSONP callback), and which one answers can
+// vary by region and over time — so try them in turn, over both network paths, and accept any format.
+const SUGGEST_URLS = [
+  (q, gl) => `https://suggestqueries-clients6.youtube.com/complete/search?client=youtube&ds=yt&xhr=t&hl=en&gl=${gl}&q=${q}`,
+  (q) => `https://suggestqueries-clients6.youtube.com/complete/search?client=firefox&ds=yt&hl=en&q=${q}`,
+  (q) => `https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&hl=en&q=${q}`,
+  (q, gl) => `https://clients1.google.com/complete/search?client=youtube&ds=yt&hl=en&gl=${gl}&q=${q}`
+];
+let suggestWorking = 0; // index of the endpoint that last worked, tried first next time
+
+function parseSuggest(text) {
+  let t = String(text || '').trim().replace(/^\)\]\}'\s*/, '');
+  const open = t.indexOf('(');
+  if (!t.startsWith('[') && open >= 0 && t.endsWith(')')) t = t.slice(open + 1, -1);
+  const arr = JSON.parse(t);
+  const list = Array.isArray(arr) ? arr[1] : null;
+  if (!Array.isArray(list)) return null;
+  return list.map((x) => (Array.isArray(x) ? x[0] : x)).filter((x) => typeof x === 'string' && x.trim()).map((x) => x.replace(/<\/?b>/g, ''));
+}
+
 export async function suggestions(query) {
   if (!query) return [];
-  try {
-    const signedIn = !!(await authHeaders().catch(() => null));
-    const res = await fetchWithTimeout(`https://suggestqueries-clients6.youtube.com/complete/search?client=firefox&ds=yt&hl=en&gl=${REGION}&q=${encodeURIComponent(query)}`, {}, 5000, signedIn);
-    const arr = await res.json();
-    return Array.isArray(arr?.[1]) ? arr[1].slice(0, 10) : [];
-  } catch {
-    return [];
+  const q = encodeURIComponent(query);
+  const signedIn = !!(await authHeaders().catch(() => null));
+  const order = [suggestWorking, ...SUGGEST_URLS.keys()].filter((v, i, a) => a.indexOf(v) === i);
+  for (const i of order) {
+    // The player's session (same network path as the videos) first when signed in, else the app's.
+    for (const viaPlayer of signedIn ? [true, false] : [false, true]) {
+      try {
+        const res = await fetchWithTimeout(SUGGEST_URLS[i](q, REGION), { headers: { 'User-Agent': UA, 'Accept': '*/*' } }, 4000, viaPlayer);
+        if (!res.ok) continue;
+        const buf = Buffer.from(await res.arrayBuffer());
+        const charset = /charset=([\w-]+)/i.exec(res.headers.get('content-type') || '')?.[1]?.toLowerCase();
+        const text = new TextDecoder(charset === 'iso-8859-1' || charset === 'latin1' ? 'latin1' : 'utf-8').decode(buf);
+        const list = parseSuggest(text);
+        if (list) {
+          suggestWorking = i;
+          return list.slice(0, 10);
+        }
+      } catch (e) {
+        console.warn('[suggest]', i, viaPlayer ? 'player' : 'app', e?.message || e);
+      }
+    }
   }
+  return [];
 }
 
 // ---------- Home (your YouTube recommendations when signed in) ----------
