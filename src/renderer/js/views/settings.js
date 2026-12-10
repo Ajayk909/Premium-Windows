@@ -3,6 +3,7 @@ import { h, ic, api, toast, toggle, avatar, dialog } from '../ui.js';
 import { settings, set, library, lib } from '../state.js';
 import { importTakeout } from './subs.js';
 import { castDialog } from './cast.js';
+import { on as onState } from '../state.js';
 import { account, onAccount, signIn, signOut, importAll, cancel, ytAccount, ytConnectDialog, ytSignOut } from '../account.js';
 
 const THEMES = [
@@ -104,6 +105,10 @@ export function settingsView(_params, ctx) {
             } }, ic('upload', 16), 'Restore')),
             row('Import YouTube subscriptions', 'From Google Takeout → YouTube → subscriptions.csv', h('button.btn.ghost.small', { onclick: () => importTakeout() }, ic('upload', 16), 'Import')),
             row('Clear watch history', `${library.history.length} videos`, h('button.btn.ghost.small.danger', { onclick: () => { if (confirm('Clear all watch history?')) { lib.clearHistory(); toast('History cleared'); render(); } } }, ic('trash', 16), 'Clear'))),
+          updatesGroup(),
+          group('Desktop', 'keyboard',
+            row('Keep running in the tray when closed', 'Closing the window keeps the music going; quit from the tray icon', sw('closeToTray')),
+            row('Hotkeys that work in any app', 'Media keys, plus Ctrl+Alt+Space play/pause, Ctrl+Alt+→ / ← next/previous, Ctrl+Alt+↑ / ↓ volume', sw('globalHotkeys'))),
           group('Cast', 'cast',
             row('Roku TV', settings.rokuIP ? `${settings.rokuName || 'Roku'} · ${settings.rokuIP}` : 'Not set up', h('button.btn.ghost.small', { onclick: () => castDialog(null) }, 'Set up'))),
           group('Keyboard shortcuts', 'keyboard',
@@ -114,6 +119,30 @@ export function settingsView(_params, ctx) {
             ].map(([k, d]) => h('div.shortcut', h('kbd', k), h('span', d))))),
           h('div.about', h('div.brand-mark', ic('logo', 26)), h('div', h('b', 'Premium for Windows'), h('div.faded.version', ''), h('div.faded', 'Open source · no ads · everything stays on this PC.'))))));
     api.call('app:version').then((v) => { const n = el.querySelector('.version'); if (n) n.textContent = 'Version ' + v; }).catch(() => {});
+  }
+
+  function updatesGroup() {
+    const g = h('section.set-group.glass');
+    const draw = (st) => {
+      st = st || {};
+      g.innerHTML = '';
+      const statusText = !st.enabled ? 'Updates work in the installed app.'
+        : st.status === 'checking' ? 'Checking for updates…'
+        : st.status === 'downloading' ? `Downloading ${st.version || 'update'}… ${st.progress || 0}%`
+        : st.status === 'ready' ? `Version ${st.version} is downloaded and ready.`
+        : st.status === 'error' ? `Couldn't check: ${st.error}`
+        : st.status === 'current' ? 'You\'re on the latest version.'
+        : 'Premium checks for updates automatically.';
+      g.append(
+        h('h2.set-group-title', ic('download', 20), 'Updates'),
+        row(`Premium ${st.current || ''}`, statusText,
+          st.status === 'ready'
+            ? h('button.btn.primary.small', { onclick: () => api.call('update:install') }, ic('refresh', 16), 'Restart to update')
+            : h('button.btn.ghost.small', { disabled: !st.enabled || st.status === 'checking' || st.status === 'downloading', onclick: () => api.call('update:check').then(draw) }, ic('refresh', 16), 'Check now')));
+    };
+    api.call('update:state').then(draw).catch(() => draw({}));
+    const off = onState('update', (st) => { if (g.isConnected) draw(st); else off(); });
+    return g;
   }
 
   function accountCard() {

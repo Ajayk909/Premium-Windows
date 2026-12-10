@@ -170,6 +170,7 @@ webview.addEventListener('console-message', (e) => {
   let data;
   try { data = JSON.parse(msg.slice(PREFIX.length)); } catch { return; }
   if (data.type === 'state' || data.type === 'event') apply(data.state);
+  else if (data.type === 'cmd') media.dispatchEvent(new CustomEvent('command', { detail: data.name }));
 });
 
 webview.addEventListener('dom-ready', () => {

@@ -1060,3 +1060,23 @@ body.on-shorts .mini { opacity: 0; pointer-events: none; transform: translateY(c
 .connect-num { width: 26px; height: 26px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 13px; }
 .connect-status:empty { display: none; }
 .connect-status { padding: 10px 14px; border-radius: 14px; background: var(--hover); color: var(--ink); font-size: 13px; line-height: 1.45; }
+
+/* ---------- Banners ---------- */
+.banner-slot { max-width: 2200px; margin: 0 auto; }
+.banner { display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 16px; margin: 0 0 16px; border-radius: 20px; position: relative; animation: pageIn .35s var(--ease); }
+body.on-watch .banner-slot, body.on-shorts .banner-slot { display: none; }
+.banner-icon { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--pill-on); box-shadow: var(--shadow-soft); flex: none; color: var(--warning); }
+.banner-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.banner-text span { color: var(--ink2); font-size: 13px; }
+[data-theme="pearl"] .banner::after, .dark .banner::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; background: var(--rainbow); pointer-events: none; opacity: .7;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.update-pill {
+  position: fixed; z-index: 60; left: 20px; bottom: 20px; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; border-radius: 20px;
+  transform: translateY(calc(100% + 40px)); opacity: 0; pointer-events: none; transition: transform .45s var(--spring), opacity .3s; max-width: 460px;
+}
+.update-pill.show { transform: none; opacity: 1; pointer-events: auto; }
+.update-pill > div { display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; }
+.update-pill > div span { color: var(--ink2); font-size: 12.5px; }
+.update-dot { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); flex: none; }

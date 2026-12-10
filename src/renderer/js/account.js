@@ -6,7 +6,7 @@ import { lib, settings, set, emit, on } from './state.js';
 export const account = { signedIn: false, profile: null, busy: false, status: null };
 
 /** YouTube sign-in inside the player (separate from the Google import above). */
-export const ytAccount = { signedIn: false, profile: null, busy: false };
+export const ytAccount = { signedIn: false, profile: null, busy: false, expired: false };
 const reloadHooks = new Set();
 export const onPlayerAccountChange = (fn) => { reloadHooks.add(fn); return () => reloadHooks.delete(fn); };
 
@@ -15,9 +15,14 @@ export async function loadYt() {
     const s = await api.call('ytacct:status');
     ytAccount.signedIn = !!s.signedIn;
     ytAccount.profile = s.profile || null;
+    // You'd connected the player before and now it isn't signed in: the sign-in has ended.
+    ytAccount.expired = !!settings.ytConnected && !s.signedIn;
   } catch {}
   changed();
 }
+
+// Keep an eye on it while Premium is open.
+setInterval(() => { if (settings.ytConnected) loadYt(); }, 30 * 60 * 1000);
 
 export async function ytSignIn() {
   if (ytAccount.busy) return false;
@@ -58,7 +63,9 @@ export function ytConnectDialog() {
         if (!r) return;
         if (r.signedIn) {
           ytAccount.signedIn = true;
+          ytAccount.expired = false;
           ytAccount.profile = r.profile || null;
+          set('ytConnected', true);
           changed();
           reloadHooks.forEach((fn) => fn());
           toast(`Player signed in to YouTube${r.profile?.name ? ' as ' + r.profile.name : ''}`);
@@ -66,7 +73,9 @@ export function ytConnectDialog() {
           d.close();
           resolve(true);
         } else {
-          status.textContent = r.imported
+          status.textContent = r.expired
+            ? 'That sign-in has already ended. Sign in to youtube.com again in a private window and export a fresh file.'
+            : r.imported
             ? 'That file has YouTube cookies, but not a signed-in session. Make sure you\'re signed in on youtube.com, then export again.'
             : 'No YouTube cookies in that file. Export it while youtube.com is the open tab.';
         }
@@ -91,7 +100,9 @@ export function ytConnectDialog() {
 export async function ytSignOut() {
   await api.call('ytacct:signOut').catch(() => {});
   ytAccount.signedIn = false;
+  ytAccount.expired = false;
   ytAccount.profile = null;
+  set('ytConnected', false);
   changed();
   reloadHooks.forEach((fn) => fn());
   toast('Signed out of YouTube in the player');

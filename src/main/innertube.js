@@ -128,10 +128,12 @@ export async function account() {
   try {
     const json = await post('account/account_menu', {});
     const a = P.first('activeAccountHeaderRenderer', json);
-    if (!a) return { name: 'Signed in', handle: null, avatar: null };
-    return { name: P.text(a.accountName) || 'Signed in', handle: P.text(a.channelHandle) || null, avatar: P.lastURL(P.dig(a, 'accountPhoto', 'thumbnails')) };
+    // Cookies present but YouTube answers as signed out: the sign-in has ended.
+    if (!a) return { valid: false };
+    return { valid: true, name: P.text(a.accountName) || 'Signed in', handle: P.text(a.channelHandle) || null, avatar: P.lastURL(P.dig(a, 'accountPhoto', 'thumbnails')) };
   } catch {
-    return { name: 'Signed in', handle: null, avatar: null };
+    // Network trouble: don't claim the sign-in ended.
+    return { valid: true, name: 'Signed in', handle: null, avatar: null };
   }
 }
 

@@ -13,7 +13,7 @@ import { youView, listView, playlistsView, playlistView, statsView, ytPlaylistVi
 import { channelView } from './views/channel.js';
 import { settingsView } from './views/settings.js';
 import { castDialog } from './views/cast.js';
-import { account, onAccount, refreshOnLaunch } from './account.js';
+import { account, onAccount, refreshOnLaunch, ytAccount, ytConnectDialog } from './account.js';
 
 const VIEWS = {
   home: homeView,
@@ -37,8 +37,9 @@ const SIDEBAR_SECTION = { home: 'home', shorts: 'shorts', subscriptions: 'subscr
 
 const main = h('main');
 main.id = 'main';
+const banner = h('div.banner-slot');
 const content = h('div.content');
-main.append(content);
+main.append(banner, content);
 
 const sidebar = h('nav.sidebar');
 const searchSlot = h('div.search-slot');
@@ -432,6 +433,65 @@ document.addEventListener('paste', (e) => {
 // Drag the window by the title bar's empty space; double-click to maximise is handled by Windows.
 window.premium.on('window:fullscreen', (fs) => document.body.classList.toggle('win-fullscreen', fs));
 
+// ---------- Reconnect banner ----------
+
+let bannerDismissed = false;
+function renderBanner() {
+  banner.innerHTML = '';
+  if (!ytAccount.expired || ytAccount.signedIn || bannerDismissed) return;
+  banner.append(h('div.banner.glass',
+    h('span.banner-icon', ic('you', 20)),
+    h('div.banner-text',
+      h('b', 'Your YouTube sign-in in the player has ended'),
+      h('span', 'Bot checks and anonymous recommendations come back until you reconnect. It takes about a minute.')),
+    h('button.btn.primary.small', { onclick: () => ytConnectDialog() }, 'Reconnect'),
+    h('button.icon-btn.small', { title: 'Not now', onclick: () => { bannerDismissed = true; renderBanner(); } }, ic('close', 16))));
+}
+onAccount(renderBanner);
+
+// ---------- Updates ----------
+
+const updatePill = h('div.update-pill.glass-strong');
+document.body.append(updatePill);
+let updateState = null;
+export const getUpdateState = () => updateState;
+function renderUpdate(st) {
+  updateState = st;
+  state.emit('update', st);
+  updatePill.innerHTML = '';
+  updatePill.classList.toggle('show', st?.status === 'ready');
+  if (st?.status !== 'ready') return;
+  updatePill.append(
+    h('span.update-dot', ic('sparkle', 16)),
+    h('div', h('b', `Premium ${st.version || ''} is ready`), h('span', 'Restart to update — takes a few seconds')),
+    h('button.btn.primary.small', { onclick: () => api.call('update:install') }, 'Restart'),
+    h('button.icon-btn.small', { title: 'Later', onclick: () => updatePill.classList.remove('show') }, ic('close', 16)));
+}
+window.premium.on('update:state', renderUpdate);
+api.call('update:state').then(renderUpdate).catch(() => {});
+
+// ---------- Taskbar, tray, global hotkeys ----------
+
+function sendMedia() {
+  const v = player.P.current;
+  api.call('media:state', { has: !!v, playing: !!v && player.isPlaying(), title: v?.title || '', channel: v?.channel || '' }).catch(() => {});
+}
+player.P.on('state', sendMedia);
+player.P.on('change', sendMedia);
+player.P.on('details', sendMedia);
+
+window.premium.on('media:command', (cmd) => {
+  if (!player.P.current) return;
+  if (cmd === 'toggle') player.toggle();
+  else if (cmd === 'next') player.next();
+  else if (cmd === 'prev') player.prev();
+  else if (cmd === 'volup') player.volumeBy(0.05);
+  else if (cmd === 'voldown') player.volumeBy(-0.05);
+});
+window.premium.on('prefs:changed', (p) => { for (const [k, v] of Object.entries(p || {})) state.set(k, v); });
+const sendPrefs = () => api.call('app:prefs', { closeToTray: !!settings.closeToTray, globalHotkeys: settings.globalHotkeys !== false }).catch(() => {});
+state.on('settings', (k) => { if (k === 'closeToTray' || k === 'globalHotkeys') sendPrefs(); });
+
 // ---------- Account avatar ----------
 
 function renderAvatar() {
@@ -455,6 +515,8 @@ async function boot() {
   go('home');
   document.body.classList.add('ready');
   refreshOnLaunch();
+  sendPrefs();
+  sendMedia();
 }
 
 boot();

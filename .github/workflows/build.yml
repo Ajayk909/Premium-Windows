@@ -52,4 +52,8 @@ jobs:
 
             Windows may show "Windows protected your PC" because the app isn't code-signed. Click **More info → Run anyway**.
             The installer lets you pick the install folder, so you can put it on D:.
-          files: dist/Premium-Setup-*.exe
+            From version 0.1.12 on, Premium updates itself: it downloads new versions in the background and shows "Restart to update".
+          files: |
+            dist/Premium-Setup-*.exe
+            dist/Premium-Setup-*.exe.blockmap
+            dist/latest.yml

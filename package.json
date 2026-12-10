@@ -2,7 +2,7 @@
   "name": "premium-windows",
   "productName": "Premium",
   "version": "0.1.0",
-  "description": "Premium for Windows — a personal, open-source, ad-free YouTube client in the Pearl Glass style",
+  "description": "Premium for Windows \u2014 a personal, open-source, ad-free YouTube client in the Pearl Glass style",
   "author": "Ajayk909",
   "license": "MIT",
   "type": "module",
@@ -54,9 +54,16 @@
           "com.googleusercontent.apps.62470698860-0bihfg57s15kr4tpcqcl2ch1eektusu3"
         ]
       }
+    ],
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/Ajayk909/Premium-Windows/releases/latest/download"
+      }
     ]
   },
   "dependencies": {
-    "@ghostery/adblocker-electron": "^2.20.3"
+    "@ghostery/adblocker-electron": "^2.20.3",
+    "electron-updater": "^6.8.11"
   }
 }

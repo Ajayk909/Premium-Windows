@@ -41,6 +41,18 @@ function inject() {
     });
   } catch (e) {}
 
+  // ---------- Windows media flyout ----------
+  // YouTube's page registers next/previous with Windows' media controls; send those to Premium
+  // instead, so they follow Premium's queue and autoplay.
+  try {
+    const nativeSet = MediaSession.prototype.setActionHandler;
+    MediaSession.prototype.setActionHandler = function (action, handler) {
+      if (action === 'nexttrack') return nativeSet.call(this, action, () => post({ type: 'cmd', name: 'next' }));
+      if (action === 'previoustrack') return nativeSet.call(this, action, () => post({ type: 'cmd', name: 'prev' }));
+      return nativeSet.call(this, action, handler);
+    };
+  } catch (e) {}
+
   // ---------- 3. Control API ----------
   const P = () => document.getElementById('movie_player');
   const V = () => (P() && P().querySelector('video')) || document.querySelector('video.html5-main-video') || document.querySelector('video');

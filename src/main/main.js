@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import * as yt from './innertube.js';
 import * as ytsession from './ytsession.js';
 import * as ytaccount from './ytaccount.js';
+import * as updater from './updater.js';
+import * as desktop from './desktop.js';
 import * as roku from './roku.js';
 import * as google from './google.js';
 import { Store } from './store.js';
@@ -143,7 +145,23 @@ async function registerMockIpc() {
 
 function registerSharedIpc() {
   // YouTube sign-in inside the player (stops bot checks, personal recommendations)
-  handle('ytacct:status', async () => ({ signedIn: await ytaccount.isSignedIn(), profile: MOCK ? null : await yt.account() }));
+  handle('ytacct:status', async () => {
+    // Signed in means the cookies are there AND YouTube still accepts them.
+    const hasCookies = await ytaccount.isSignedIn();
+    if (!hasCookies || MOCK) return { signedIn: hasCookies, profile: null };
+    const profile = await yt.account();
+    return { signedIn: !!profile?.valid, expired: profile && profile.valid === false, profile: profile?.valid ? profile : null };
+  });
+
+  // Updates inside the app
+  handle('update:state', () => updater.getState());
+  handle('update:check', () => updater.check());
+  handle('update:install', () => updater.install());
+
+  // Taskbar / tray / hotkeys
+  handle('media:state', (m) => desktop.setMedia(m || {}));
+  handle('app:prefs', (p) => desktop.setPrefs(p || {}));
+  handle('app:quit', () => { desktop.setQuitting(); app.quit(); });
   handle('ytacct:signIn', async () => {
     const ok = await ytaccount.signIn(win);
     return { signedIn: ok, profile: ok ? await yt.account() : null };
@@ -156,7 +174,9 @@ function registerSharedIpc() {
     });
     if (canceled || !filePaths?.[0]) return null;
     const r = await ytaccount.importCookiesFile(await fs.readFile(filePaths[0], 'utf8'));
-    return { ...r, profile: r.signedIn && !MOCK ? await yt.account() : null };
+    const profile = r.signedIn && !MOCK ? await yt.account() : null;
+    const valid = r.signedIn && (MOCK || profile?.valid !== false);
+    return { ...r, signedIn: valid, expired: r.signedIn && !valid, profile: valid ? profile : null };
   });
 
   // Google account (same sign-in as the iPhone app)
@@ -241,7 +261,7 @@ app.on('second-instance', (_e, argv) => {
   // Google's sign-in redirect arrives here as a premium link on the command line.
   const url = google.findUrl(argv);
   if (url) google.handleUrl(url);
-  if (!win || win.isDestroyed()) { createWindow(); return; }
+  if (!win || win.isDestroyed()) { createWindow(); desktop.attach(win); return; }
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
@@ -260,6 +280,8 @@ app.whenReady().then(async () => {
   await ytsession.setup(app.getPath('userData'));
   await registerIpc();
   createWindow();
+  desktop.attach(win);
+  updater.init((st) => send('update:state', st));
   if (process.env.PREMIUM_SHOT) import('./devshots.js').then((m) => m.run(win, process.env.PREMIUM_SHOT)).catch((e) => console.error(e));
 });
 

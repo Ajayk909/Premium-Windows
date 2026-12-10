@@ -52,6 +52,9 @@ const settingsDefaults = () => ({
   sidebarCollapsed: false,
   showDislikes: true,
   syncOnLaunch: true,
+  ytConnected: false,
+  closeToTray: false,
+  globalHotkeys: true,
   lastSync: 0,
   name: ''
 });

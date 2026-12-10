@@ -4,7 +4,7 @@
 import { h, ic, api, toast, formatTime, menu, closeMenu, nav, thumb } from './ui.js';
 import { settings, set, lib, library } from './state.js';
 import * as engine from './engine.js';
-import { ytAccount, ytConnectDialog, onPlayerAccountChange } from './account.js';
+import { ytAccount, ytConnectDialog, onPlayerAccountChange, loadYt } from './account.js';
 
 const listeners = new Map();
 function emit(evt, payload) { for (const fn of listeners.get(evt) || []) { try { fn(payload); } catch (e) { console.error(e); } } }
@@ -499,7 +499,17 @@ video.addEventListener('quality', () => {
   const pref = P.manualQuality || (settings.dataSaver ? Math.min(settings.quality || 480, 480) : settings.quality);
   if (pref && qualityLevels().length) engine.setQuality(nearestLevel(pref));
 });
-video.addEventListener('error', (e) => { if (P.current) showError(e.detail); });
+video.addEventListener('error', (e) => {
+  if (!P.current) return;
+  showError(e.detail);
+  // A bot check while "signed in" usually means the sign-in ended; this updates the banner.
+  if (needsSignIn(e.detail)) loadYt();
+});
+// Windows' media flyout talks to YouTube's page; its next/previous come back here.
+video.addEventListener('command', (e) => {
+  if (e.detail === 'next') next();
+  else if (e.detail === 'prev') prev();
+});
 video.addEventListener('ad', (e) => { el.classList.toggle('ad-skipping', !!e.detail); });
 
 // ---------- Seek bar ----------
