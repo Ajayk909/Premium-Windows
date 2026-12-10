@@ -108,6 +108,7 @@ const HOTKEYS = {
 };
 
 function registerHotkeys() {
+  if (!app.isReady()) return;
   globalShortcut.unregisterAll();
   if (!prefs.globalHotkeys) return;
   for (const [accel, cmd] of Object.entries(HOTKEYS)) {
@@ -115,5 +116,5 @@ function registerHotkeys() {
   }
 }
 
-app.on('will-quit', () => globalShortcut.unregisterAll());
+app.on('will-quit', () => { if (app.isReady()) globalShortcut.unregisterAll(); });
 app.on('before-quit', () => { quitting = true; });

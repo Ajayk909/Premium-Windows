@@ -182,9 +182,18 @@ function inject() {
     };
   }
 
+  // Warm-up load (Premium opened, nothing playing yet): keep YouTube's page silent and paused.
+  const warmUp = location.hash.includes('premium-warm');
+  if (warmUp) {
+    document.addEventListener('play', (e) => {
+      if (!wantId && e.target instanceof HTMLMediaElement) { e.target.muted = true; e.target.pause(); }
+    }, true);
+  }
+
   setInterval(() => {
     bind();
     const v = V();
+    if (warmUp && !wantId && v) { v.muted = true; if (!v.paused) v.pause(); }
     if (v && loopOn && v.ended) { try { v.currentTime = 0; v.play(); } catch (e) {} }
     // "Video paused. Continue watching?" — keep going.
     document.querySelectorAll('yt-confirm-dialog-renderer #confirm-button, ytd-popup-container #confirm-button').forEach((b) => { try { b.click(); } catch (e) {} });

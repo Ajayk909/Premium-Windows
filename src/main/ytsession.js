@@ -22,7 +22,32 @@ const BASIC_BLOCK = [
   '*://www.youtube.com/ptracking*',
   '*://www.youtube.com/get_midroll_*',
   '*://www.youtube.com/youtubei/v1/log_event*',
-  '*://www.youtube.com/generate_204*'
+  '*://www.youtube.com/generate_204*',
+  // The hidden player only needs the video. Skip the watch page's thumbnails, avatars, emoji and
+  // fonts, which are a big part of what makes the first load slow.
+  '*://i.ytimg.com/vi/*',
+  '*://i.ytimg.com/vi_webp/*',
+  '*://i.ytimg.com/an_webp/*',
+  '*://yt3.ggpht.com/*',
+  '*://yt3.googleusercontent.com/*',
+  '*://fonts.gstatic.com/*',
+  '*://fonts.googleapis.com/*',
+  '*://www.gstatic.com/youtube/img/*',
+  '*://www.youtube.com/youtubei/v1/live_chat/*',
+  '*://www.youtube.com/s/desktop/*/cssbin/www-onepick*'
+];
+
+const BASIC_BLOCK_FILTERS = ['||www.youtube.com/pagead/^', '||www.youtube.com/api/stats/ads^', '||www.youtube.com/ptracking^', '||www.youtube.com/get_midroll_^'];
+
+// The same, as filters for the Ghostery engine once it takes over.
+const SPEED_FILTERS = [
+  '||i.ytimg.com^$image',
+  '||yt3.ggpht.com^',
+  '||yt3.googleusercontent.com^',
+  '||fonts.gstatic.com^',
+  '||fonts.googleapis.com^',
+  '||www.gstatic.com/youtube/img/^',
+  '||www.youtube.com/youtubei/v1/live_chat/^'
 ];
 
 export async function setup(userData) {
@@ -49,6 +74,7 @@ export async function setup(userData) {
         read: fs.readFile,
         write: fs.writeFile
       });
+      try { blocker.updateFromDiff({ added: [...SPEED_FILTERS, ...BASIC_BLOCK_FILTERS] }); } catch {}
       blocker.enableBlockingInSession(ses);
       console.log('[adblock] Ghostery engine active');
     } catch (e) {

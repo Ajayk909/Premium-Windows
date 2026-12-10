@@ -3,6 +3,7 @@ import { h, ic, api, nav, toast, avatar, closeMenu, handleLink } from './ui.js';
 import * as state from './state.js';
 import { settings, library } from './state.js';
 import * as player from './player.js';
+import * as engine from './engine.js';
 import './preview.js';
 import { homeView } from './views/home.js';
 import { searchView, attachSearchBox } from './views/search.js';
@@ -515,6 +516,8 @@ async function boot() {
   go('home');
   document.body.classList.add('ready');
   refreshOnLaunch();
+  // Get YouTube's player ready in the background so the first video starts fast.
+  setTimeout(() => { if (!player.P.current) engine.warm(); }, 1200);
   sendPrefs();
   sendMedia();
 }

@@ -253,7 +253,8 @@ export function menu(items, anchor, opts = {}) {
     });
     m.append(b);
   }
-  document.body.append(m);
+  // In full screen only the full-screen element is visible, so menus must live inside it.
+  (document.fullscreenElement || document.body).append(m);
   const r = anchor instanceof Element ? anchor.getBoundingClientRect() : { left: anchor.x, right: anchor.x, top: anchor.y, bottom: anchor.y };
   const mw = m.offsetWidth, mh = m.offsetHeight;
   let x = opts.alignRight === false ? r.left : r.right - mw;
@@ -291,7 +292,9 @@ export function videoMenu(v, anchor, opts = {}) {
 let toastTimer;
 export function toast(text, opts = {}) {
   let t = document.getElementById('toast');
-  if (!t) { t = h('div'); t.id = 'toast'; document.body.append(t); }
+  if (!t) { t = h('div'); t.id = 'toast'; }
+  const host = document.fullscreenElement || document.body;
+  if (t.parentElement !== host) host.append(t);
   t.innerHTML = '';
   t.append(h('span', text));
   if (opts.action) t.append(h('button.toast-action', { onclick: () => { opts.action.fn(); t.classList.remove('show'); } }, opts.action.label));
@@ -309,7 +312,7 @@ export function dialog(title, body, opts = {}) {
     h('div.dialog-body', body)
   );
   scrim.append(box);
-  document.body.append(scrim);
+  (document.fullscreenElement || document.body).append(scrim);
   requestAnimationFrame(() => scrim.classList.add('show'));
   const keys = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
   document.addEventListener('keydown', keys, true);

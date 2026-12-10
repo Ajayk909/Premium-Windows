@@ -71,6 +71,16 @@ function flush() {
   for (const c of q) webview.executeJavaScript(`try{${c}}catch(e){}`).catch(() => {});
 }
 
+/**
+ * Load YouTube's player in the background as soon as Premium opens (paused and muted), so the
+ * first video you click starts like every later one instead of waiting for youtube.com to load.
+ */
+export function warm() {
+  if (loaded) return;
+  loaded = true;
+  webview.src = 'https://www.youtube.com/watch?v=jNQXAC9IVRw#premium-warm';
+}
+
 /** Play a video. Options: start (seconds), loop (Shorts). */
 export function load(id, opts = {}) {
   wantId = id;
@@ -134,6 +144,11 @@ let prev = { paused: true, rs: 0, ended: false, d: 0, muted: false, vol: 1, id: 
 
 function apply(next) {
   const now = performance.now();
+  // Warm-up page (nothing asked to play yet): just note that the player is ready.
+  if (!wantId) {
+    if (next.ready && !apiReady) { apiReady = true; flush(); }
+    return;
+  }
   // Ignore stale reports from the previous video while a new one loads.
   if (wantId && next.id && next.id !== wantId) {
     // YouTube moved on to its own autoplay pick: stop it (Premium decides what plays next).
