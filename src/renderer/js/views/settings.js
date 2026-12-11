@@ -3,6 +3,7 @@ import { h, ic, api, toast, toggle, avatar, dialog } from '../ui.js';
 import { settings, set, library, lib } from '../state.js';
 import { importTakeout } from './subs.js';
 import { castDialog } from './cast.js';
+import * as player from '../player.js';
 import { on as onState } from '../state.js';
 import { ambientSlider } from '../spatial.js';
 import { account, onAccount, signIn, signOut, importAll, cancel, ytAccount, ytSignIn, ytConnectDialog, ytSignOut } from '../account.js';
@@ -87,7 +88,8 @@ export function settingsView(_params, ctx) {
             row('Data saver', 'Keeps videos at 480p or lower', sw('dataSaver')),
             row('Default speed', null, select('speed', [[0.75, '0.75×'], [1, 'Normal'], [1.25, '1.25×'], [1.5, '1.5×'], [1.75, '1.75×'], [2, '2×']])),
             row('Autoplay next video', null, sw('autoplay')),
-            row('Captions on by default', null, sw('captions'))),
+            row('Captions on by default', null, sw('captions')),
+            row('Allow AV1 (8K)', 'Off keeps 4K/8K smooth by using VP9, which almost every GPU can decode. Turn on only if you have a very recent GPU (RTX 40, Arc, recent laptop chip) — it enables true 8K but stutters on older hardware.', sw('allowAv1', () => { if (player.P.current && !player.P.short) player.play(player.P.current, { force: true, startAt: player.time() || undefined }); }))),
           group('SponsorBlock', 'shield',
             h('p.set-note', 'Skips these parts automatically, using the community SponsorBlock database.'),
             ...SPONSOR.map(([id, label]) => row(label, null, toggle(settings.sponsorCategories.includes(id), (on) => {

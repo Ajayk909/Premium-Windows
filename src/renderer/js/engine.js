@@ -23,7 +23,7 @@ export const webview = h('webview', {
 let loaded = false;      // a youtube.com watch page is up
 let apiReady = false;    // window.__prm exists and the player API answered
 let queue = [];          // commands waiting for the page
-let s = { t: 0, d: 0, paused: true, ended: false, rs: 0, buf: [], rate: 1, vol: 1, muted: false, levels: [], tracks: [] };
+let s = { t: 0, d: 0, paused: true, ended: false, rs: 0, buf: [], rate: 1, vol: 1, muted: false, levels: [], tracks: [], codec: null, fps: 0 };
 let sAt = performance.now();
 let wantId = null;
 let loadAt = 0;
@@ -132,6 +132,7 @@ export function reset() {
   }
 }
 
+export function setCodecPref(allowAv1) { run(`__prm.codecPref(${!!allowAv1})`); }
 export function setQuality(height) { run(`__prm.quality(${JSON.stringify(height ? qualityName(height) : 'auto')})`); }
 export function setCaptions(track, size = 0) { run(`__prm.captions(${JSON.stringify(track ? track.lang + (track.auto ? ':asr' : '') : null)}, ${+size})`); }
 export function setLoop(on) { run(`__prm.loop(${!!on})`); }

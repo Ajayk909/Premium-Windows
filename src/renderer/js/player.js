@@ -140,6 +140,7 @@ export async function play(v, opts = {}) {
     const total = durationOf(v);
     if (saved > 5 && (!total || saved < total - 20)) start = saved;
   }
+  engine.setCodecPref(!!settings.allowAv1);
   engine.load(v.id, { start: start || 0, loop: P.short });
   applyPlaybackPrefs();
 
@@ -815,7 +816,8 @@ function toggleStats() {
     const rows = [
       ['Video', P.current?.id],
       ['Source', 'YouTube player'],
-      ['Resolution', st.w ? `${st.w}×${st.h}` : '—'],
+      ['Resolution', st.w ? `${st.w}×${st.h}${st.fps ? ' @' + st.fps : ''}` : '—'],
+      ['Codec', st.codec ? (/av01/i.test(st.codec) ? st.codec + '  (AV1 — heavy)' : st.codec + (/vp0?9/i.test(st.codec) ? '  (VP9)' : '')) : '—'],
       ['Quality', st.q ? `${st.q}${P.manualQuality ? '' : ' (auto)'}` : '—'],
       ['Available', qualityLevels().map(label).join(' · ') || '—'],
       ['Buffer', video.buffered.length ? `${Math.max(0, Math.round(video.buffered.end(video.buffered.length - 1) - video.currentTime))} s` : '0 s'],

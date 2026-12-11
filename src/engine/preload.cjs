@@ -42,21 +42,16 @@ function inject() {
   } catch (e) {}
 
   // ---------- Smooth 4K/8K ----------
-  // YouTube picks AV1 when the browser says it can play it. Without a graphics card that decodes
-  // AV1 in hardware, 4K/8K AV1 is decoded on the CPU and stutters badly. Until the GPU has
-  // confirmed hardware AV1, say no, so YouTube sends VP9 (hardware-decoded on most PCs).
+  // Without a very recent GPU, 4K/8K AV1 is decoded on the CPU and stutters. VP9 is decoded in
+  // hardware on almost every GPU. So by default we tell YouTube we can't do AV1, and it sends
+  // VP9. Premium can flip this on (__prm.codecPref) for people whose GPU really does AV1.
+  let blockAv1 = true;
   try {
-    let av1 = false;
-    const probe = navigator.mediaCapabilities && navigator.mediaCapabilities.decodingInfo({
-      type: 'media-source',
-      video: { contentType: 'video/mp4; codecs="av01.0.12M.08"', width: 3840, height: 2160, bitrate: 20000000, framerate: 60 }
-    });
-    if (probe) probe.then((r) => { av1 = !!(r && r.supported && r.powerEfficient); }).catch(() => {});
-    const blocked = (t) => !av1 && /av01/i.test(String(t || ''));
+    const isAv1 = (t) => /av01/i.test(String(t || ''));
     const nativeIsType = MediaSource.isTypeSupported.bind(MediaSource);
-    MediaSource.isTypeSupported = (t) => (blocked(t) ? false : nativeIsType(t));
+    MediaSource.isTypeSupported = (t) => (blockAv1 && isAv1(t) ? false : nativeIsType(t));
     const nativeCan = HTMLMediaElement.prototype.canPlayType;
-    HTMLMediaElement.prototype.canPlayType = function (t) { return blocked(t) ? '' : nativeCan.call(this, t); };
+    HTMLMediaElement.prototype.canPlayType = function (t) { return blockAv1 && isAv1(t) ? '' : nativeCan.call(this, t); };
   } catch (e) {}
 
   // ---------- Windows media flyout ----------
@@ -125,6 +120,7 @@ function inject() {
     },
     captions(lang, size) { captionLang = lang || null; captionSize = size || 0; applyCaptions(); },
     loop(on) { loopOn = !!on; },
+    codecPref(allowAv1) { blockAv1 = !allowAv1; },
     stop() { call('stopVideo'); wantId = null; },
     // If the sound plays but the picture is frozen or black, a tiny seek makes the decoder draw
     // again. Only done when frames really stopped, so a healthy video is never interrupted.
@@ -179,6 +175,19 @@ function inject() {
     const errEl = document.querySelector('#movie_player .ytp-error');
     if (errEl && errEl.offsetParent !== null) errText = (errEl.innerText || '').trim().slice(0, 300) || 'Video unavailable';
     const q = v && v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null;
+    // Codec + fps come from YouTube's own stats-for-nerds. 'codec' tells us vp09 vs av01.
+    let codec = null, fps = 0, optimal = null;
+    try {
+      const sfn = call('getStatsForNerds');
+      if (sfn) {
+        const cx = String(sfn.codecs || sfn.codec || '');
+        const m = cx.match(/((av01|vp0?9|avc1|vp8|hev1|hvc1)[.\w]*)/i);
+        if (m) codec = m[1];
+        const rm = String(sfn.resolution || '').match(/@\s*([\d.]+)/);
+        if (rm) fps = Math.round(+rm[1]);
+        if (sfn.optimal_format || sfn.optimalResolution) optimal = sfn.optimal_format || sfn.optimalResolution;
+      }
+    } catch (e) {}
     let tracks = [];
     try {
       const pr = call('getPlayerResponse');
@@ -202,7 +211,8 @@ function inject() {
       levels: call('getAvailableQualityLevels') || [],
       w: v ? v.videoWidth : 0,
       h: v ? v.videoHeight : 0,
-      fps: 0,
+      fps,
+      codec,
       dropped: q ? q.droppedVideoFrames : 0,
       frames: q ? q.totalVideoFrames : 0,
       live: !!vd.isLive,

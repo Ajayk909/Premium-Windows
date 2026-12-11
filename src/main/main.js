@@ -29,7 +29,13 @@ app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('enable-gpu-rasterization');
 app.commandLine.appendSwitch('enable-zero-copy');
-app.commandLine.appendSwitch('disable-features', 'BackgroundVideoTrackOptimization,IntensiveWakeUpThrottling,ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes');
+// Turn User-Agent client hints OFF. Electron adds these headers (Sec-CH-UA) so late that a
+// header rewrite can't reliably scrub the "Electron" brand out of them, and that brand is what
+// makes Google refuse the YouTube sign-in ("this browser may not be secure"). With client hints
+// disabled, Google only sees our plain-Chrome user-agent.
+app.commandLine.appendSwitch('disable-features', 'BackgroundVideoTrackOptimization,IntensiveWakeUpThrottling,ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes,UserAgentClientHint,UserAgentClientHintsGREASEUpdate');
+// Prefer hardware video decoding (what keeps 4K/8K smooth).
+app.commandLine.appendSwitch('enable-features', 'PlatformHEVCDecoderSupport,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL');
 
 let win;
 const store = new Store(app.getPath('userData'));

@@ -34,6 +34,7 @@ const settingsDefaults = () => ({
   eveningMode: true,
   ambient: true,
   ambientStrength: 0.65,
+  allowAv1: false, // false => force VP9 for smooth 4K/8K on normal GPUs
   hideShortsOnHome: false,
   blockedWords: [],
   blockedChannels: [],
