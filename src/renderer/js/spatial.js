@@ -3,6 +3,7 @@
 // floating tab-bar ornament, the environment switch, and the "gaze" light that follows the
 // mouse over buttons and cards.
 import { h, ic, api } from './ui.js';
+import { slider } from './motion.js';
 import { settings, set } from './state.js';
 import * as player from './player.js';
 
@@ -27,10 +28,12 @@ for (const [route, label, icon] of TABS) {
   b.addEventListener('click', () => {
     const cur = ctx?.current();
     if (cur?.name === route) { cur.view?.refresh?.(); ctx.main.scrollTo({ top: 0, behavior: 'smooth' }); return; }
-    ctx?.go(route);
+    ctx?.go(route, {}, { section: true });
   });
   ornament.append(b);
 }
+
+slider(ornament, { items: '.orn-btn', active: '.orn-btn.on' });
 
 // ---------- Gaze highlight ----------
 // visionOS lights up whatever you look at. On a PC the mouse is the gaze: a soft light follows
@@ -140,6 +143,23 @@ let glassOK = null;
 api.call('win:glassSupported').then((ok) => { glassOK = !!ok; if (on) apply(true); }).catch(() => { glassOK = false; });
 
 let lastMaterial = null;
+let held = false;
+
+/** Keep Windows' acrylic on while a theme reveal still shows the old (glass) look. */
+export function holdGlass(on) {
+  held = on;
+  if (!on) apply(document.body.classList.contains('spatial'));
+}
+
+/** Turn the acrylic on ahead of revealing the glass theme (and let Windows repaint first). */
+export async function warmGlass() {
+  if (glassOK !== true || (settings.environment || 'glass') !== 'glass') return;
+  if (lastMaterial === 'acrylic') return;
+  lastMaterial = 'acrylic';
+  await api.call('win:material', 'acrylic').catch(() => {});
+  await new Promise((r) => setTimeout(r, 160));
+}
+
 export function apply(enabled) {
   on = enabled;
   document.body.classList.toggle('spatial', enabled);
@@ -150,6 +170,7 @@ export function apply(enabled) {
   refreshAmbience();
   if (glassOK === null) return; // wait to hear what Windows supports
   const material = env === 'glass' ? 'acrylic' : 'none';
+  if (held && material === 'none') return;
   if (material !== lastMaterial) {
     lastMaterial = material;
     api.call('win:material', material).catch(() => {});

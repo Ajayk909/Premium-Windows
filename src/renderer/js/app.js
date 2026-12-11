@@ -7,6 +7,7 @@ import * as engine from './engine.js';
 import './preview.js';
 import './fx.js';
 import * as spatial from './spatial.js';
+import { transition, slider, flush, transitioning } from './motion.js';
 import { homeView } from './views/home.js';
 import { searchView, attachSearchBox } from './views/search.js';
 import { watchView } from './views/watch.js';
@@ -53,7 +54,7 @@ const titlebar = h('header.titlebar',
   h('div.tb-left',
     h('button.icon-btn', { title: 'Menu', onclick: () => toggleSidebar() }, ic('menu')),
     backBtn, fwdBtn,
-    h('button.brand', { title: 'Home', onclick: () => go('home') }, h('span.brand-logo', ic('logo', 28)), h('span.brand-name', 'Premium'))
+    h('button.brand', { title: 'Home', onclick: () => go('home', {}, { section: true }) }, h('span.brand-logo', ic('logo', 28)), h('span.brand-name', 'Premium'))
   ),
   h('div.tb-center', searchSlot),
   h('div.tb-right',
@@ -131,13 +132,37 @@ export function applyTheme() {
 function themeMenu(anchor) {
   import('./ui.js').then(({ menu }) => menu([
     { header: 'Theme' },
-    ...THEMES.map((t) => ({ label: t.name, hint: t.sub, checked: settings.theme === t.id, action: () => { state.set('theme', t.id); applyTheme(); } })),
+    ...THEMES.map((t) => ({ label: t.name, hint: t.sub, checked: settings.theme === t.id, action: (e) => switchTheme(t.id, e) })),
     '-',
     { header: 'Ambient light' },
     { el: spatial.ambientSlider() },
     settings.theme === 'pearl' ? '-' : null,
     settings.theme === 'pearl' ? { icon: 'moon', label: 'Evening mode', hint: 'Pearl turns smoky after 8 pm', checked: settings.eveningMode, action: () => { state.set('eveningMode', !settings.eveningMode); applyTheme(); } } : null,
   ], anchor));
+}
+
+/** Change theme with the new look spreading out in a circle from where you clicked. */
+export async function switchTheme(id, e) {
+  if (settings.theme === id) return;
+  const x = e?.clientX ?? innerWidth - 140, y = e?.clientY ?? 34;
+  const fromGlass = state.themeName() === 'spatial';
+  const toGlass = id === 'spatial';
+  const html = document.documentElement;
+  // Glass on: switch Windows' acrylic on first, so the new look reveals onto it. Glass off: keep
+  // the acrylic until the reveal is done, so the old look doesn't lose its backdrop mid-way.
+  if (toGlass && !fromGlass) await spatial.warmGlass();
+  if (fromGlass && !toGlass) spatial.holdGlass(true);
+  transition(() => { state.set('theme', id); applyTheme(); }, ['theme'], {
+    before() { html.classList.add('vt-flat'); },
+    ready() {
+      const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 8;
+      try {
+        html.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+          { duration: 720, easing: 'cubic-bezier(.65, 0, .25, 1)', fill: 'both', pseudoElement: '::view-transition-new(root)' });
+      } catch {}
+    },
+    finished() { html.classList.remove('vt-flat'); if (fromGlass && !toGlass) spatial.holdGlass(false); }
+  });
 }
 
 setInterval(() => {
@@ -151,28 +176,86 @@ let index = -1;
 
 function currentEntry() { return stack[index]; }
 
+// ---------- Continuity ----------
+// Every navigation names the motion it wants (see the choreography in styles.css):
+//   section-up/down  sidebar & tab bar sections — content moves the way the pill moves
+//   forward / back   drilling into a channel, playlist, search… and returning
+//   hero             a thumbnail grows into the player
+//   to-mini / from-mini  the player shrinks into (or grows out of) the mini window
+//   swap             replacing the page in place (next video on the watch page)
+
+function sectionDir(toName) {
+  const items = [...sidebar.querySelectorAll('.side-item[data-route]')];
+  const from = items.findIndex((b) => b.classList.contains('on'));
+  const to = items.findIndex((b) => b.dataset.route === toName);
+  if (from < 0 || to < 0) return 'section-down';
+  return to >= from ? 'section-down' : 'section-up';
+}
+
+function motionKind(from, toName, requested, fallback) {
+  if (requested) return requested;
+  const playing = player.P.current && !player.P.short;
+  if (from?.name === 'watch' && toName !== 'watch' && toName !== 'shorts' && playing) return 'to-mini';
+  if (toName === 'watch' && from?.name !== 'watch' && miniShell.classList.contains('show')) return 'from-mini';
+  return fallback;
+}
+
+function navigate(kind, swap, opts = {}) {
+  const heroEl = kind === 'hero' && opts.heroEl?.isConnected ? opts.heroEl : null;
+  if (kind === 'hero' && !heroEl) kind = 'forward';
+  let heroRadius = '12px';
+  transition(swap, [kind], {
+    before() {
+      if (heroEl) { heroRadius = getComputedStyle(heroEl).borderRadius || '12px'; heroEl.classList.add('vt-hero-src'); heroEl.style.viewTransitionName = 'hero'; }
+      if (kind === 'to-mini') miniShell.classList.add('no-anim');
+    },
+    after() {
+      if (heroEl) { heroEl.style.viewTransitionName = ''; player.el.style.viewTransitionName = 'hero'; player.el.classList.add('vt-landing'); }
+    },
+    ready() {
+      if (!heroEl) return;
+      // Corners ease from the thumbnail's to the player's while it grows.
+      const to = getComputedStyle(player.el).borderRadius || '20px';
+      try {
+        document.documentElement.animate({ borderRadius: [heroRadius, to] }, { duration: 512, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both', pseudoElement: '::view-transition-group(hero)' });
+      } catch {}
+    },
+    finished() {
+      if (heroEl) { heroEl.style.viewTransitionName = ''; heroEl.classList.remove('vt-hero-src'); player.el.style.viewTransitionName = ''; player.el.classList.remove('vt-landing'); }
+      miniShell.classList.remove('no-anim');
+    }
+  });
+}
+
 export function go(name, params = {}, opts = {}) {
   closeMenu();
+  flush();
   const cur = currentEntry();
   if (cur && cur.name === name && JSON.stringify(cur.params) === JSON.stringify(params) && !opts.force) {
+    opts.prepare?.();
     if (name !== 'watch') main.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
-  // Section roots (sidebar) reuse their cached page so the feed stays where you left it.
-  const entry = { name, params, view: null, scroll: 0 };
-  if (cur) leave(cur);
-  if (opts.replace && index >= 0) {
-    disposeEntry(stack[index]);
-    stack[index] = entry;
-  } else {
-    for (const e of stack.splice(index + 1)) disposeEntry(e);
-    stack.push(entry);
-    index = stack.length - 1;
-    // Keep the last 12 pages alive for instant Back.
-    while (stack.length > 30) { disposeEntry(stack.shift()); index--; }
-    stack.forEach((e, i) => { if (i < stack.length - 12 && e.view) { disposeEntry(e); e.view = null; } });
-  }
-  enter(entry, true);
+  const kind = motionKind(cur, name, opts.motion, opts.section ? sectionDir(name) : opts.replace ? 'swap' : 'forward');
+  navigate(kind, () => {
+    opts.prepare?.();
+    // Section roots (sidebar) reuse their cached page so the feed stays where you left it.
+    const entry = { name, params, view: null, scroll: 0 };
+    const now = currentEntry();
+    if (now) leave(now);
+    if (opts.replace && index >= 0) {
+      disposeEntry(stack[index]);
+      stack[index] = entry;
+    } else {
+      for (const e of stack.splice(index + 1)) disposeEntry(e);
+      stack.push(entry);
+      index = stack.length - 1;
+      // Keep the last 12 pages alive for instant Back.
+      while (stack.length > 30) { disposeEntry(stack.shift()); index--; }
+      stack.forEach((e, i) => { if (i < stack.length - 12 && e.view) { disposeEntry(e); e.view = null; } });
+    }
+    enter(entry, true);
+  }, opts);
 }
 
 function leave(entry) {
@@ -195,24 +278,35 @@ function enter(entry, fresh) {
   entry.view.onShow?.();
   main.scrollTop = fresh ? 0 : entry.scroll;
   if (!fresh) requestAnimationFrame(() => { main.scrollTop = entry.scroll; });
+  // Without a View Transition (reduced motion, full screen), fall back to a simple fade-up.
   entry.view.el.classList.remove('page-enter');
-  void entry.view.el.offsetWidth;
-  entry.view.el.classList.add('page-enter');
+  if (!transitioning()) {
+    void entry.view.el.offsetWidth;
+    entry.view.el.classList.add('page-enter');
+  }
   updateChrome();
 }
 
-export function back() {
+export function back(opts = {}) {
+  flush();
   if (index <= 0) return;
-  leave(stack[index]);
-  index--;
-  enter(stack[index], false);
+  const kind = motionKind(stack[index], stack[index - 1].name, opts.motion, 'back');
+  navigate(kind, () => {
+    leave(stack[index]);
+    index--;
+    enter(stack[index], false);
+  }, opts);
 }
 
-export function forward() {
+export function forward(opts = {}) {
+  flush();
   if (index >= stack.length - 1) return;
-  leave(stack[index]);
-  index++;
-  enter(stack[index], false);
+  const kind = motionKind(stack[index], stack[index + 1].name, opts.motion, 'forward');
+  navigate(kind, () => {
+    leave(stack[index]);
+    index++;
+    enter(stack[index], false);
+  }, opts);
 }
 
 function updateChrome() {
@@ -284,12 +378,18 @@ player.P.on('time', (t) => {
 // ---------- Navigation hooks used across the app ----------
 
 nav.go = go;
-nav.play = (v, opts = {}) => {
-  player.play(v, opts);
+nav.play = (v, opts = {}, fromEl = null) => {
+  flush();
   const cur = currentEntry();
   if (cur?.name === 'watch') {
+    player.play(v, opts);
     if (cur.params.id !== v.id) go('watch', { id: v.id }, { replace: true });
-  } else go('watch', { id: v.id });
+    return;
+  }
+  // The thumbnail you clicked grows into the player (player.play runs inside the transition, so
+  // the old frame is captured clean).
+  const thumb = fromEl ? (fromEl.matches?.('.thumb') ? fromEl : fromEl.querySelector?.('.thumb') || fromEl.closest?.('.thumb')) : null;
+  go('watch', { id: v.id }, { motion: thumb ? 'hero' : undefined, heroEl: thumb, prepare: () => player.play(v, opts) });
 };
 nav.openShorts = (list, id) => {
   if (player.isPlaying()) player.pause();
@@ -325,14 +425,14 @@ function sideItem(route, label, iconName, params = {}) {
       main.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    go(route, params);
+    go(route, params, { section: true });
   });
   return b;
 }
 
 function libItem(route, label, iconName, params = {}) {
   const b = h('button.side-item.small', { title: label, dataset: { route, ...(params.kind ? { kind: params.kind } : {}) } }, h('span.side-icon', ic(iconName, 20)), h('span.side-label', label));
-  b.addEventListener('click', () => go(route, params));
+  b.addEventListener('click', () => go(route, params, { section: true }));
   return b;
 }
 
@@ -367,6 +467,8 @@ function renderSidebar() {
   );
   updateChrome();
 }
+
+slider(sidebar, { items: '.side-item', active: '.side-item.on' });
 
 function toggleSidebar() {
   state.set('sidebarCollapsed', !settings.sidebarCollapsed);

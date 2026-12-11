@@ -1,5 +1,6 @@
 // Small building blocks shared by every screen: element builder, cards, rows, menus, toasts.
 import { icon } from './icons.js';
+import { slider } from './motion.js';
 import { lib, library, settings, blockChannel } from './state.js';
 
 export const api = window.premium;
@@ -138,7 +139,7 @@ export function videoCard(v, opts = {}) {
       h('button.vcard-more.icon-btn.small', { title: 'More', onclick: (e) => { e.stopPropagation(); videoMenu(v, e.currentTarget, opts); } }, ic('more', 18))
     )
   );
-  const open = () => (v.isShort ? nav.openShorts([v], v.id) : nav.play(v, opts.queue ? { queue: opts.queue } : {}));
+  const open = () => (v.isShort ? nav.openShorts([v], v.id) : nav.play(v, opts.queue ? { queue: opts.queue } : {}, thumbWrap));
   card.addEventListener('click', open);
   card.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
   card.addEventListener('contextmenu', (e) => { e.preventDefault(); videoMenu(v, { x: e.clientX, y: e.clientY }, opts); });
@@ -166,7 +167,7 @@ export function videoRow(v, opts = {}) {
       ? h('button.icon-btn.small.vrow-more', { title: 'Remove', onclick: (e) => { e.stopPropagation(); opts.onRemove(v, row); } }, ic('close', 16))
       : h('button.icon-btn.small.vrow-more', { title: 'More', onclick: (e) => { e.stopPropagation(); videoMenu(v, e.currentTarget, opts); } }, ic('more', 18))
   );
-  const open = () => (opts.onOpen ? opts.onOpen(v) : v.isShort ? nav.openShorts([v], v.id) : nav.play(v, opts.queue ? { queue: opts.queue } : {}));
+  const open = () => (opts.onOpen ? opts.onOpen(v) : v.isShort ? nav.openShorts([v], v.id) : nav.play(v, opts.queue ? { queue: opts.queue } : {}, row.querySelector('.thumb')));
   row.addEventListener('click', open);
   row.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
   row.addEventListener('contextmenu', (e) => { e.preventDefault(); videoMenu(v, { x: e.clientX, y: e.clientY }, opts); });
@@ -422,6 +423,7 @@ export function chips(list, selected, onSelect) {
     });
     row.append(b);
   }
+  slider(row, { items: '.chip', active: '.chip.on' });
   return row;
 }
 

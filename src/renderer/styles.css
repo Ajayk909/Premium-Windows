@@ -1424,3 +1424,143 @@ body.spatial .shelf-row { gap: 22px; padding: 10px 4px 22px; margin: -10px -4px 
   .fx-armed { opacity: 1; }
   .fx-in { animation: none; }
 }
+
+/* ==========================================================================
+   Motion system — "Liquid Calm"
+   Real damped-spring curves (simulated, then encoded with CSS linear()), so motion has weight:
+   fast to respond, soft to settle. Durations are each spring's natural settle time.
+   ========================================================================== */
+:root {
+  /* ~0.3% overshoot: buttons, menus, most UI */
+  --spring-snappy: linear(0, 0.0077 1.22%, 0.0317 2.65%, 0.0740 4.29%, 0.1457 6.43%, 0.2931 10.20%, 0.4652 14.59%, 0.5765 17.76%, 0.6668 20.71%, 0.7431 23.67%, 0.8077 26.73%, 0.8622 30.00%, 0.9073 33.57%, 0.9438 37.65%, 0.9714 42.45%, 0.9906 48.57%, 1.0011 57.65%, 1.0006 91.94%, 1);
+  --dur-snappy: 490ms;
+  /* critically damped: big surfaces, ambient, nothing bounces */
+  --spring-soft: linear(0, 0.0075 1.24%, 0.0308 2.68%, 0.0749 4.45%, 0.1501 6.80%, 0.4226 14.39%, 0.5318 17.79%, 0.6210 20.99%, 0.6979 24.26%, 0.7647 27.73%, 0.8219 31.46%, 0.8710 35.64%, 0.9116 40.42%, 0.9443 46.11%, 0.9694 53.30%, 0.9869 63.24%, 0.9970 80.18%, 1);
+  --dur-soft: 764ms;
+  /* 14% overshoot: playful moments only (like, subscribe, toggles) */
+  --spring-bouncy: linear(0, 0.0070 0.82%, 0.0278 1.71%, 0.0657 2.72%, 0.1231 3.86%, 0.2049 5.18%, 0.3342 7.02%, 0.6198 10.87%, 0.7480 12.77%, 0.8462 14.41%, 0.9272 15.99%, 0.9942 17.57%, 1.0473 19.15%, 1.0883 20.80%, 1.1169 22.50%, 1.1341 24.40%, 1.1385 26.55%, 1.1279 29.14%, 1.0936 33.06%, 1.0284 39.70%, 0.9995 43.99%, 0.9841 48.48%, 0.9813 54.11%, 1.0013 72.25%, 1);
+  --dur-bouncy: 791ms;
+  /* no overshoot, quick start: shared-element morphs and page moves */
+  --spring-hero: linear(0, 0.0073 1.56%, 0.0309 3.41%, 0.0732 5.56%, 0.1451 8.39%, 0.3150 14.15%, 0.4678 19.41%, 0.5736 23.51%, 0.6607 27.41%, 0.7358 31.41%, 0.8000 35.61%, 0.8540 40.10%, 0.8991 45.07%, 0.9360 50.83%, 0.9645 57.76%, 0.9847 66.63%, 0.9967 79.90%, 1);
+  --dur-hero: 512ms;
+  /* 5% overshoot: sliding selection pills */
+  --spring-pill: linear(0, 0.0070 0.99%, 0.0297 2.15%, 0.0709 3.48%, 0.1356 5.05%, 0.2373 7.13%, 0.5336 12.68%, 0.6537 15.16%, 0.7482 17.40%, 0.8257 19.55%, 0.8895 21.71%, 0.9420 23.94%, 0.9842 26.35%, 1.0161 29.00%, 1.0372 31.98%, 1.0474 35.63%, 1.0443 40.68%, 1.0081 56.75%, 0.9985 68.02%, 1);
+  --dur-pill: 603ms;
+
+  --ease-out-expo: cubic-bezier(.16, 1, .3, 1);
+  --ease-exit: cubic-bezier(.4, 0, 1, 1);
+  --ease-press: cubic-bezier(.2, 0, 0, 1);
+  --dur-press: 90ms;
+  --dur-micro: 160ms;
+  --dur-exit: 160ms;
+
+  /* 4pt-based spacing scale */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s7: 32px; --s8: 40px; --s9: 56px;
+}
+
+/* ==========================================================================
+   Continuity — View Transitions choreography
+   Named layers: page (#main), chrome (title bar), player, mini. The rest (sidebar, room,
+   tab bar) is "root" and switches instantly, so only what really changes moves.
+   ========================================================================== */
+#main { view-transition-name: page; }
+.titlebar { view-transition-name: chrome; }
+.mini { view-transition-name: mini; }
+.player.floating { view-transition-name: player; }
+html.vt-flat :is(#main, .titlebar, .mini, .player.floating) { view-transition-name: none !important; }
+.mini.no-anim { transition: none !important; }
+
+::view-transition-old(root) { display: none; }
+::view-transition-new(root) { animation: none; }
+
+/* Layers that stay put unless a choreography moves them. */
+::view-transition-group(chrome), ::view-transition-group(page), ::view-transition-group(player), ::view-transition-group(mini) { animation-duration: 0s; }
+::view-transition-old(chrome), ::view-transition-old(player), ::view-transition-old(mini) { display: none; }
+::view-transition-new(chrome), ::view-transition-new(player), ::view-transition-new(mini) { animation: none; }
+::view-transition-old(page), ::view-transition-new(page) { mix-blend-mode: normal; }
+::view-transition-old(page) { animation: vtFadeOut var(--dur-exit) var(--ease-exit) both; }
+::view-transition-new(page) { animation: vtFadeIn 300ms var(--ease-out-expo) both; }
+
+/* Drilling in (channel, playlist, search…) and coming back: pages drift sideways. */
+html:active-view-transition-type(forward)::view-transition-old(page) { animation: vtOutLeft 200ms var(--ease-exit) both; }
+html:active-view-transition-type(forward)::view-transition-new(page) { animation: vtInRight var(--dur-hero) var(--spring-hero) 40ms both; }
+html:active-view-transition-type(back)::view-transition-old(page) { animation: vtOutRight 200ms var(--ease-exit) both; }
+html:active-view-transition-type(back)::view-transition-new(page) { animation: vtInLeft var(--dur-hero) var(--spring-hero) 40ms both; }
+
+/* Sidebar sections: the page moves the way the pill moves (down the list → content rises). */
+html:active-view-transition-type(section-down)::view-transition-old(page) { animation: vtOutUp 180ms var(--ease-exit) both; }
+html:active-view-transition-type(section-down)::view-transition-new(page) { animation: vtInUp var(--dur-hero) var(--spring-hero) 30ms both; }
+html:active-view-transition-type(section-up)::view-transition-old(page) { animation: vtOutDown 180ms var(--ease-exit) both; }
+html:active-view-transition-type(section-up)::view-transition-new(page) { animation: vtInDown var(--dur-hero) var(--spring-hero) 30ms both; }
+
+/* Card → player: the thumbnail you clicked grows into the player; the page recedes behind it. */
+::view-transition-group(hero) { animation-duration: var(--dur-hero); animation-timing-function: var(--spring-hero); overflow: clip; z-index: 10; }
+/* The flying image is the thumbnail itself; the player (same picture, sharper) fades in on top
+   as it lands — so it reads as one object growing, not two cross-fading. */
+::view-transition-old(hero), ::view-transition-new(hero) { height: 100%; object-fit: cover; mix-blend-mode: normal; }
+::view-transition-old(hero) { animation: vtHeroOld var(--dur-hero) linear both; }
+::view-transition-new(hero) { animation: vtHeroNew var(--dur-hero) linear both; }
+@keyframes vtHeroOld { 0%, 72% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes vtHeroNew { 0%, 28% { opacity: 0; } 70%, 100% { opacity: 1; } }
+/* The page steps back quickly, then the watch page gathers around the video once it has landed. */
+html:active-view-transition-type(hero)::view-transition-old(page) { animation: vtRecede 150ms var(--ease-exit) both; }
+html:active-view-transition-type(hero)::view-transition-new(page) { animation: vtInUp var(--dur-hero) var(--spring-hero) 190ms both; }
+/* While it flies, the player shows only the picture; controls fade in after it lands. */
+.player.vt-landing :is(.player-controls, .player-shade, .player-extra, .captions, .player-skip, .player-spinner, .player-flash) { opacity: 0 !important; transition: none !important; }
+
+/* Watch ⇄ mini player: the video shrinks into (or grows out of) the mini window. */
+html:active-view-transition-type(to-mini, from-mini)::view-transition-group(player) { animation-duration: var(--dur-hero); animation-timing-function: var(--spring-hero); overflow: clip; z-index: 10; }
+html:active-view-transition-type(to-mini, from-mini)::view-transition-old(player) { display: block; animation: vtFadeOut calc(var(--dur-hero) * .55) linear both; height: 100%; object-fit: cover; }
+html:active-view-transition-type(to-mini, from-mini)::view-transition-new(player) { animation: vtFadeIn calc(var(--dur-hero) * .4) linear both; height: 100%; object-fit: cover; }
+html:active-view-transition-type(to-mini)::view-transition-new(mini) { animation: vtMiniIn 520ms var(--spring-snappy) 140ms both; }
+html:active-view-transition-type(from-mini)::view-transition-old(mini) { display: block; animation: vtFadeOut 140ms var(--ease-exit) both; }
+html:active-view-transition-type(to-mini)::view-transition-old(page) { animation: vtRecede 220ms var(--ease-exit) both; }
+html:active-view-transition-type(to-mini)::view-transition-new(page) { animation: vtSettle 460ms var(--spring-hero) 40ms both; }
+html:active-view-transition-type(from-mini)::view-transition-new(page) { animation: vtInUp var(--dur-hero) var(--spring-hero) 90ms both; }
+
+/* Theme switch: the new look spreads out in a circle from where you clicked (clip set in JS). */
+html:active-view-transition-type(theme)::view-transition-old(root) { display: block; animation: none; }
+html:active-view-transition-type(theme)::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+@keyframes vtFadeOut { to { opacity: 0; } }
+@keyframes vtFadeIn { from { opacity: 0; } }
+@keyframes vtOutLeft { to { opacity: 0; transform: translateX(-24px); } }
+@keyframes vtOutRight { to { opacity: 0; transform: translateX(24px); } }
+@keyframes vtInRight { from { opacity: 0; transform: translateX(40px); } }
+@keyframes vtInLeft { from { opacity: 0; transform: translateX(-40px); } }
+@keyframes vtOutUp { to { opacity: 0; transform: translateY(-12px); } }
+@keyframes vtOutDown { to { opacity: 0; transform: translateY(12px); } }
+@keyframes vtInUp { from { opacity: 0; transform: translateY(26px); } }
+@keyframes vtInDown { from { opacity: 0; transform: translateY(-26px); } }
+@keyframes vtRecede { to { opacity: 0; transform: scale(.982); } }
+@keyframes vtSettle { from { opacity: 0; transform: scale(1.02); } }
+@keyframes vtMiniIn { from { opacity: 0; transform: translateY(10px) scale(.94); } }
+
+/* ==========================================================================
+   Sliding selection + hover glide (sidebar, tab bar, chips)
+   ========================================================================== */
+.has-slider { position: relative; }
+.has-slider > :not(.slide-sel):not(.slide-hl), .has-slider .side-group { position: relative; z-index: 1; }
+.slide-sel, .slide-hl {
+  position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; opacity: 0;
+  transition: transform var(--dur-pill) var(--spring-pill), width var(--dur-pill) var(--spring-pill), height var(--dur-pill) var(--spring-pill), opacity .25s var(--ease-out-expo), border-radius .3s;
+  will-change: transform;
+}
+.slide-hl { transition-duration: 420ms, 420ms, 420ms, .2s, .3s; transition-timing-function: var(--spring-snappy), var(--spring-snappy), var(--spring-snappy), ease, ease; }
+.slide-sel.show, .slide-hl.show { opacity: 1; }
+.slide-sel.instant, .slide-hl.instant { transition: none !important; }
+.slide-hl { background: var(--hover); }
+.slide-sel { background: var(--pill-on); box-shadow: 0 6px 16px rgba(60, 64, 90, .12), inset 0 0 0 1px var(--stroke-top); }
+/* The pill now draws the selection, so the items themselves stay clear. */
+.has-slider .side-item, .has-slider .side-item:hover, .has-slider .side-item.on,
+.has-slider .orn-btn, .has-slider .orn-btn:hover, .has-slider .orn-btn.on { background: transparent !important; box-shadow: none !important; }
+.has-slider .side-item { transition: color .3s var(--ease-out-expo) .06s, transform var(--dur-snappy) var(--spring-snappy); }
+/* Chips: the pill is the "on" chip colour; hover glide is subtle. */
+.chips.has-slider .slide-sel { background: var(--accent); box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 25%, transparent); }
+.chips.has-slider .chip.on, .chips.has-slider .chip.on:hover { background: transparent; box-shadow: none; }
+.chips.has-slider .chip { transition: color .28s var(--ease-out-expo) .05s, transform var(--dur-snappy) var(--spring-snappy), background .2s; }
+.chips.has-slider .slide-hl { background: var(--hover); }
+[data-theme="classic"] .slide-sel { box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .slide-sel, .slide-hl { transition: opacity .2s !important; } }
+/* The picture flies alone: badges and progress stay behind. */
+.thumb.vt-hero-src > :not(img) { opacity: 0 !important; transition: none !important; }
