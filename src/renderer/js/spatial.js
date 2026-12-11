@@ -3,7 +3,7 @@
 // floating tab-bar ornament, the environment switch, and the "gaze" light that follows the
 // mouse over buttons and cards.
 import { h, ic, api } from './ui.js';
-import { settings } from './state.js';
+import { settings, set } from './state.js';
 import * as player from './player.js';
 
 let on = false;
@@ -36,10 +36,19 @@ for (const [route, label, icon] of TABS) {
 // visionOS lights up whatever you look at. On a PC the mouse is the gaze: a soft light follows
 // the pointer across buttons, chips, cards and list items.
 
-const GAZE = '.chip, .side-item, .icon-btn, .orn-btn, .btn, .pill-btn, .vcard, .vrow, .menu-item, .tb-avatar, .brand, .continue-card, .theme-card, .search-box';
+const GAZE = '.chip, .side-item, .icon-btn, .orn-btn, .btn, .pill-btn, .menu-item, .tb-avatar, .you-tile';
 let lit = null;
+let pending = null;
+let raf = 0;
 function onMove(e) {
   if (!on) return;
+  pending = e;
+  if (!raf) raf = requestAnimationFrame(gaze);
+}
+function gaze() {
+  raf = 0;
+  const e = pending;
+  if (!e) return;
   const t = e.target.closest?.(GAZE);
   if (lit && lit !== t) lit.classList.remove('gazed');
   lit = t;
@@ -51,6 +60,67 @@ function onMove(e) {
 }
 document.addEventListener('pointermove', onMove, { passive: true });
 document.addEventListener('pointerleave', () => { lit?.classList.remove('gazed'); lit = null; });
+
+
+// ---------- Ambient light ----------
+// Colour from what you're watching (or the video under the mouse) glows behind the glass.
+// The thumbnail is drawn into a tiny canvas with a blur, then stretched to fill the window:
+// it looks like soft light and costs almost nothing, because nothing is blurred at full size.
+
+const layers = [h('canvas.amb-layer', { width: 64, height: 36 }), h('canvas.amb-layer', { width: 64, height: 36 })];
+export const ambience = h('div.ambience', ...layers);
+let front = 0;
+let ambSrc = '';
+const img = new Image();
+img.onload = () => {
+  const next = layers[1 - front];
+  const c = next.getContext('2d');
+  c.clearRect(0, 0, 64, 36);
+  c.filter = 'blur(3px) saturate(1.8) brightness(1.05)';
+  c.drawImage(img, -6, -4, 76, 44);
+  next.classList.add('on');
+  layers[front].classList.remove('on');
+  front = 1 - front;
+};
+
+function setAmbience(src) {
+  if (!src || src === ambSrc) return;
+  ambSrc = src;
+  img.src = src;
+}
+
+function playingThumb() {
+  const v = player.P.current;
+  return v ? `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg` : '';
+}
+
+export function refreshAmbience() {
+  ambience.classList.toggle('off', !settings.ambient);
+  const p = playingThumb();
+  if (p) setAmbience(p);
+}
+
+// Hovering a video tints the room with it (only while nothing is playing).
+let hoverTimer = 0;
+document.addEventListener('pointerover', (e) => {
+  if (!on || player.P.current) return;
+  const card = e.target.closest?.('.vcard, .vrow, .short-tile, .playlist-card');
+  if (!card) return;
+  clearTimeout(hoverTimer);
+  hoverTimer = setTimeout(() => {
+    const im = card.querySelector('img');
+    if (im?.src && !im.src.startsWith('data:image/svg')) setAmbience(im.src);
+    else if (im?.src) setAmbience(im.src);
+  }, 260);
+}, { passive: true });
+
+player.P.on('change', () => refreshAmbience());
+// Until something is hovered or played, take the colour from the first video on the page.
+setInterval(() => {
+  if (!on || ambSrc) return;
+  const im = document.querySelector('.content .thumb img.loaded, .content .thumb img');
+  if (im?.src) setAmbience(im.src);
+}, 1500);
 
 // ---------- Wiring ----------
 
@@ -77,6 +147,7 @@ export function apply(enabled) {
   if (env === 'glass' && glassOK === false) env = 'dim';
   document.documentElement.dataset.env = env;
   if (!enabled) { lit?.classList.remove('gazed'); lit = null; }
+  refreshAmbience();
   if (glassOK === null) return; // wait to hear what Windows supports
   const material = env === 'glass' ? 'acrylic' : 'none';
   if (material !== lastMaterial) {
@@ -88,3 +159,25 @@ export function apply(enabled) {
 export function sync(section) {
   for (const b of ornament.querySelectorAll('.orn-btn')) b.classList.toggle('on', b.dataset.route === section);
 }
+
+// A strength slider for the ambient light, used in the theme menu and in Settings.
+export function ambientSlider() {
+  const val = h('span.amb-val');
+  const input = h('input.amb-range', { type: 'range', min: '0', max: '100', step: '1' });
+  const show = () => {
+    const v = settings.ambient ? Math.round((settings.ambientStrength ?? 0.65) * 100) : 0;
+    input.value = String(v);
+    input.style.setProperty('--p', v + '%');
+    val.textContent = v ? v + '%' : 'Off';
+  };
+  input.addEventListener('input', () => {
+    const v = +input.value;
+    if (v === 0) set('ambient', false);
+    else { if (!settings.ambient) set('ambient', true); set('ambientStrength', v / 100); }
+    show();
+  });
+  input.addEventListener('click', (e) => e.stopPropagation());
+  show();
+  return h('div.amb-row', { onclick: (e) => e.stopPropagation() }, ic('sparkle', 18), input, val);
+}
+

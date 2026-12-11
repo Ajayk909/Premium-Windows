@@ -240,6 +240,7 @@ export function menu(items, anchor, opts = {}) {
     if (!it) continue;
     if (it === '-') { m.append(h('div.menu-sep')); continue; }
     if (it.header) { m.append(h('div.menu-header', it.header)); continue; }
+    if (it.el) { m.append(it.el); continue; }
     const b = h('button.menu-item' + (it.danger ? '.danger' : '') + (it.checked ? '.checked' : ''), { role: 'menuitem' },
       it.icon ? ic(it.icon, 18) : h('span.menu-spacer'),
       h('span.menu-label', it.label),

@@ -1,4 +1,4 @@
-// You: watch time, history, Watch later, liked videos, playlists, stats.
+// You: history, Watch later, liked videos, playlists, stats.
 import { h, ic, api, nav, toast, avatar, videoCard, videoRow, emptyState, prompt, menu, formatDuration, thumb, spinner, infinite } from '../ui.js';
 import { library, lib, settings } from '../state.js';
 import { account, signIn } from '../account.js';
@@ -26,13 +26,11 @@ export function youView() {
             h('button.btn.ghost.small', { onclick: async () => { const n = await prompt('Your name', settings.name, 'Shown on Home and here'); if (n != null) { (await import('../state.js')).set('name', n); render(); } } }, 'Edit name'),
             !account.signedIn ? h('button.btn.ghost.small', { onclick: () => { signIn(); nav.go('settings'); } }, ic('you', 16), 'Sign in with Google') : null,
             h('button.btn.ghost.small', { onclick: () => nav.go('settings') }, ic('settings', 16), 'Settings')))),
-      h('div.you-grid',
-        weekCard(),
-        h('div.you-tiles',
-          tile('history', 'History', `${library.history.length} videos`, () => nav.go('list', { kind: 'history' })),
-          tile('clock', 'Watch later', `${library.watchLater.length} videos`, () => nav.go('list', { kind: 'watchLater' })),
-          tile('like', 'Liked videos', `${library.liked.length} videos`, () => nav.go('list', { kind: 'liked' })),
-          tile('playlist', 'Playlists', `${library.playlists.length} playlists`, () => nav.go('playlists'))))
+      h('div.you-tiles',
+        tile('history', 'History', `${library.history.length} videos`, () => nav.go('list', { kind: 'history' })),
+        tile('clock', 'Watch later', `${library.watchLater.length} videos`, () => nav.go('list', { kind: 'watchLater' })),
+        tile('like', 'Liked videos', `${library.liked.length} videos`, () => nav.go('list', { kind: 'liked' })),
+        tile('playlist', 'Playlists', `${library.playlists.length} playlists`, () => nav.go('playlists')))
     );
     shelf('History', library.history.filter((v) => !v.isShort), () => nav.go('list', { kind: 'history' }));
     shelf('Watch later', library.watchLater, () => nav.go('list', { kind: 'watchLater' }));
@@ -40,7 +38,7 @@ export function youView() {
     if (library.playlists.length) {
       const row = h('div.shelf-row.wide');
       for (const p of library.playlists) row.append(playlistCard(p));
-      el.append(h('section.shelf', h('div.shelf-head', h('h2', 'Playlists'), h('button.btn.ghost.small', { onclick: () => nav.go('playlists') }, 'View all')), row));
+      el.append(h('section.shelf.you-shelf', h('div.shelf-head', h('h2', 'Playlists'), h('span.shelf-count', String(library.playlists.length)), h('button.btn.ghost.small', { onclick: () => nav.go('playlists') }, 'View all', ic('right', 14))), row));
     }
   }
 
@@ -48,7 +46,7 @@ export function youView() {
     if (!list.length) return;
     const row = h('div.shelf-row.wide');
     for (const v of list.slice(0, 12)) row.append(videoCard(v, { hideAvatar: true }));
-    el.append(h('section.shelf', h('div.shelf-head', h('h2', title), h('button.btn.ghost.small', { onclick: onAll }, 'View all')), row));
+    el.append(h('section.shelf.you-shelf', h('div.shelf-head', h('h2', title), h('span.shelf-count', String(list.length)), h('button.btn.ghost.small', { onclick: onAll }, 'View all', ic('right', 14))), row));
   }
 
   render();

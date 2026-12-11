@@ -87,7 +87,7 @@ const backdrop = h('div.backdrop', h('div.blob.b1'), h('div.blob.b2'), h('div.bl
 
 // Spatial Glass turns the app into one pane of glass. In the other themes the stage is just a
 // pass-through (display: contents).
-const stage = h('div.stage', titlebar, h('div.shell', sidebar, main));
+const stage = h('div.stage', spatial.ambience, titlebar, h('div.shell', sidebar, main));
 
 document.body.append(backdrop, stage, spatial.ornament, miniShell);
 spatial.init({ stage, main, go, current: () => currentEntry() });
@@ -110,6 +110,13 @@ export function applyTheme() {
   root.dataset.glass = name === 'classic' ? '0' : '1';
   root.classList.toggle('dark', name === 'midnight' || name === 'pearl-evening' || name === 'spatial');
   spatial.apply(name === 'spatial');
+  // Spatial Glass keeps Back/Forward next to the search field, so the logo always has room.
+  const navHome = name === 'spatial' ? titlebar.querySelector('.tb-center') : titlebar.querySelector('.tb-left');
+  if (backBtn.parentElement !== navHome) {
+    if (name === 'spatial') navHome.prepend(backBtn, fwdBtn);
+    else titlebar.querySelector('.tb-left .brand').before(backBtn, fwdBtn);
+  }
+  root.style.setProperty('--ambient', String(settings.ambient ? settings.ambientStrength ?? 0.65 : 0));
   requestAnimationFrame(() => {
     const cs = getComputedStyle(root);
     const ink = cs.getPropertyValue('--ink').trim() || '#1C1D24';
@@ -125,7 +132,10 @@ function themeMenu(anchor) {
     { header: 'Theme' },
     ...THEMES.map((t) => ({ label: t.name, hint: t.sub, checked: settings.theme === t.id, action: () => { state.set('theme', t.id); applyTheme(); } })),
     '-',
-    { icon: 'moon', label: 'Evening mode', hint: 'Pearl turns smoky after 8 pm', checked: settings.eveningMode, action: () => { state.set('eveningMode', !settings.eveningMode); applyTheme(); } }
+    { header: 'Ambient light' },
+    { el: spatial.ambientSlider() },
+    settings.theme === 'pearl' ? '-' : null,
+    settings.theme === 'pearl' ? { icon: 'moon', label: 'Evening mode', hint: 'Pearl turns smoky after 8 pm', checked: settings.eveningMode, action: () => { state.set('eveningMode', !settings.eveningMode); applyTheme(); } } : null,
   ], anchor));
 }
 
@@ -365,6 +375,7 @@ function toggleSidebar() {
 state.on('library', debounce(renderSidebar, 400));
 state.on('settings', (key) => {
   if (['autoplay', 'captionSize', 'dataSaver', 'ambient'].includes(key)) player.refreshSettings();
+  if (key === 'ambient' || key === 'ambientStrength') { document.documentElement.style.setProperty('--ambient', String(settings.ambient ? settings.ambientStrength ?? 0.65 : 0)); spatial.refreshAmbience(); }
   if (key === 'theme' || key === 'eveningMode' || key === 'environment') applyTheme();
 });
 

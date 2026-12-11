@@ -4,6 +4,7 @@ import { settings, set, library, lib } from '../state.js';
 import { importTakeout } from './subs.js';
 import { castDialog } from './cast.js';
 import { on as onState } from '../state.js';
+import { ambientSlider } from '../spatial.js';
 import { account, onAccount, signIn, signOut, importAll, cancel, ytAccount, ytConnectDialog, ytSignOut } from '../account.js';
 
 const THEMES = [
@@ -78,7 +79,7 @@ export function settingsView(_params, ctx) {
             themes,
             settings.theme === 'spatial' ? row('Background', 'Glass lets your desktop show through, blurred (Windows 11). Solid is a dark warm grey.', select('environment', [['glass', 'Glass'], ['dim', 'Solid']], () => ctx.applyTheme())) : null,
             row('Evening mode', 'Pearl Glass turns smoky after 8 pm', sw('eveningMode', () => ctx.applyTheme())),
-            row('Ambient mode', 'A soft glow from the video behind the player', sw('ambient')),
+            row('Ambient light', 'Colour from the video glows behind the glass and the player. Drag to set how strong.', ambientSlider()),
             row('Hover previews', 'Rest the mouse on a thumbnail to preview it', sw('hoverPreviews')),
             row('Show dislike counts', 'From Return YouTube Dislike', sw('showDislikes'))),
           group('Playback', 'play',
