@@ -85,11 +85,11 @@ miniVideoSlot.addEventListener('click', () => openWatch());
 
 const backdrop = h('div.backdrop', h('div.blob.b1'), h('div.blob.b2'), h('div.blob.b3'), h('div.blob.b4'), h('div.leak'));
 
-// Spatial Glass puts the whole app in one floating glass window inside a room. In the other
-// themes the stage is just a pass-through (display: contents).
+// Spatial Glass turns the app into one pane of glass. In the other themes the stage is just a
+// pass-through (display: contents).
 const stage = h('div.stage', titlebar, h('div.shell', sidebar, main));
 
-document.body.append(backdrop, spatial.room, stage, spatial.ornament, spatial.grabber, miniShell);
+document.body.append(backdrop, stage, spatial.ornament, miniShell);
 spatial.init({ stage, main, go, current: () => currentEntry() });
 
 // ---------- Theming ----------
@@ -115,7 +115,7 @@ export function applyTheme() {
     const ink = cs.getPropertyValue('--ink').trim() || '#1C1D24';
     const bg = cs.getPropertyValue('--bg-solid').trim() || '#F1F1F6';
     const isSpatial = name === 'spatial';
-    api.call('win:titlebar', '#00000000', root.classList.contains('dark') ? '#FFFFFF' : ink, isSpatial ? 40 : 56, bg).catch(() => {});
+    api.call('win:titlebar', '#00000000', root.classList.contains('dark') ? '#FFFFFF' : ink, isSpatial ? 48 : 56, bg).catch(() => {});
   });
   player.refreshAmbient();
 }
@@ -522,6 +522,8 @@ async function boot() {
   await state.load();
   // Spatial Glass is the new default look; switch to it once, after that the choice is yours.
   if (!settings.spatialIntro) { state.set('theme', 'spatial'); state.set('spatialIntro', true); }
+  // The painted room is gone: the window itself is the glass now.
+  if (!['glass', 'dim'].includes(settings.environment)) state.set('environment', 'glass');
   document.body.classList.toggle('side-collapsed', !!settings.sidebarCollapsed);
   applyTheme();
   attachSearchBox(searchSlot, ctx);

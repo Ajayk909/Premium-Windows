@@ -30,7 +30,7 @@ const libraryDefaults = () => ({
 const settingsDefaults = () => ({
   theme: 'spatial',
   spatialIntro: false,
-  environment: 'room', // Spatial Glass backdrop: room | dim | desktop
+  environment: 'glass', // Spatial Glass: glass (see-through, Windows 11) | dim
   eveningMode: true,
   ambient: true,
   ambientStrength: 0.65,

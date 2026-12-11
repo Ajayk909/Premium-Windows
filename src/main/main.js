@@ -1,5 +1,6 @@
 // Premium for Windows — main process.
 // Owns the window, the YouTube data layer, the stream proxy and everything saved to disk.
+import os from 'node:os';
 import { app, BrowserWindow, ipcMain, shell, session, nativeTheme, dialog, Menu } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs/promises';
@@ -24,6 +25,18 @@ const store = new Store(app.getPath('userData'));
 
 const TITLEBAR_HEIGHT = 56;
 
+// Acrylic glass behind the page needs Windows 11 22H2 (build 22621) or later.
+function glassSupported() {
+  if (process.platform !== 'win32') return false;
+  const build = +String(os.release()).split('.')[2] || 0;
+  return build >= 22621;
+}
+
+function startMaterial() {
+  if (!glassSupported()) return 'none';
+  return store.get('winMaterial') || 'acrylic';
+}
+
 function createWindow() {
   const bounds = store.get('window') || { width: 1440, height: 900 };
   win = new BrowserWindow({
@@ -31,10 +44,10 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     show: false,
-    backgroundColor: (store.get('winMaterial') || 'none') !== 'none' ? '#00000000' : (store.get('winBg') || '#1E1B18'),
-    ...(process.platform === 'win32' && (store.get('winMaterial') || 'none') !== 'none' ? { backgroundMaterial: store.get('winMaterial') } : {}),
+    backgroundColor: startMaterial() !== 'none' ? '#00000000' : (store.get('winBg') || '#1E1B18'),
+    ...(startMaterial() !== 'none' ? { backgroundMaterial: startMaterial() } : {}),
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#00000000', symbolColor: store.get('titlebar')?.symbol || '#FFFFFF', height: store.get('titlebar')?.height || 40 },
+    titleBarOverlay: { color: '#00000000', symbolColor: store.get('titlebar')?.symbol || '#FFFFFF', height: store.get('titlebar')?.height || 48 },
     icon: path.join(here, '..', 'renderer', 'assets', 'icon.png'),
     webPreferences: {
       preload: path.join(here, '..', 'preload.cjs'),
@@ -236,11 +249,15 @@ function registerSharedIpc() {
     try {
       win.setBackgroundColor(m === 'none' ? (store.get('winBg') || '#ECEDF3') : '#00000000');
       win.setBackgroundMaterial?.(m);
+      // Windows sometimes only picks up a new material after a repaint of the frame.
+      if (!win.isMaximized() && !win.isFullScreen()) {
+        const [w, h] = win.getSize();
+        win.setSize(w + 1, h);
+        setTimeout(() => { if (win && !win.isDestroyed()) win.setSize(w, h); }, 60);
+      }
     } catch (e) { console.warn('[material]', e.message); }
   });
-  handle('win:minimize', () => win?.minimize());
-  handle('win:maximize', () => { if (!win) return; if (win.isMaximized()) win.unmaximize(); else win.maximize(); });
-  handle('win:close', () => win?.close());
+  handle('win:glassSupported', () => glassSupported());
   handle('win:fullscreen', (on) => win?.setFullScreen(!!on));
   handle('win:isFullscreen', () => !!win?.isFullScreen());
   handle('win:pin', (on) => win?.setAlwaysOnTop(!!on, 'floating'));

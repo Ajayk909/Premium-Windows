@@ -76,7 +76,7 @@ export function settingsView(_params, ctx) {
           accountCard(),
           group('Appearance', 'palette',
             themes,
-            settings.theme === 'spatial' ? row('Environment', 'What the glass window floats in. "Your desktop" needs Windows 11.', select('environment', [['room', 'Living room'], ['dim', 'Dim studio'], ['desktop', 'Your desktop']], () => ctx.applyTheme())) : null,
+            settings.theme === 'spatial' ? row('Background', 'Glass lets your desktop show through, blurred (Windows 11). Solid is a dark warm grey.', select('environment', [['glass', 'Glass'], ['dim', 'Solid']], () => ctx.applyTheme())) : null,
             row('Evening mode', 'Pearl Glass turns smoky after 8 pm', sw('eveningMode', () => ctx.applyTheme())),
             row('Ambient mode', 'A soft glow from the video behind the player', sw('ambient')),
             row('Hover previews', 'Rest the mouse on a thumbnail to preview it', sw('hoverPreviews')),

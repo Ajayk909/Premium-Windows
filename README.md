@@ -1,6 +1,6 @@
 # Premium for Windows
 
-A personal, open-source, ad-free YouTube client for Windows: the desktop version of the Premium iPhone and Android apps. Its default look is **Spatial Glass**: the whole app is one floating pane of frosted glass in a dim room, like YouTube on Apple Vision Pro, with a tab bar floating beside it and a grabber bar underneath. Pearl Glass, Classic, Daylight and Midnight Glass are also available as themes.
+A personal, open-source, ad-free YouTube client for Windows: the desktop version of the Premium iPhone and Android apps. Its default look is **Spatial Glass**, YouTube's Apple Vision Pro design: the app window itself is frosted glass, so on Windows 11 your desktop shows through it, blurred. Pearl Glass, Classic, Daylight and Midnight Glass are also available as themes.
 
 ## What's in it
 - **Home**: greeting, Continue watching, category chips, and a mixed feed from your subscriptions and what you watch. Rest the mouse on a thumbnail to flip through moments from the video.
@@ -14,7 +14,7 @@ A personal, open-source, ad-free YouTube client for Windows: the desktop version
 - **YouTube sign-in in the player**: sign in once with Google's own page. This stops "confirm you're not a bot" checks, Home becomes your real YouTube Home, and autoplay and Up next follow your recommendations.
 - **Smart Up next**: autoplay plays YouTube's own pick for the video you're watching, so a Harry Styles video leads to more Harry Styles. Search suggestions also lean toward what's playing.
 - **Google sign-in**: works like the iPhone app. Sign in once in your browser and Premium imports your subscriptions, playlists and liked videos, then picks up new subscriptions once a day. Access is read-only, and the sign-in is encrypted with Windows data protection.
-- **Spatial Glass**: the window floats in a living room (or a dim studio, or over your own desktop with Windows 11 acrylic). Hover the tab bar on the left to see its labels. Drag the bar under the window to move it, and click the dot beside it for minimize, maximize, keep on top and close. A soft light follows the mouse over buttons and cards.
+- **Spatial Glass**: see-through glass on Windows 11 (Settings → Appearance → Background switches to solid). With the sidebar closed, a floating tab bar sits at the left edge; hover it to see its labels. A soft light follows the mouse over buttons and cards.
 - **Settings**: 5 themes, evening mode, feed rules (muted words, blocked channels, length limit), SponsorBlock categories, and backup and restore.
 - **Updates itself**: it downloads new versions from GitHub Releases in the background and shows "Restart to update".
 - **Taskbar and tray**: previous, play and next buttons on the taskbar preview, a tray icon with controls, an optional "keep running in the tray", and hotkeys that work in any app (media keys, Ctrl+Alt+Space, Ctrl+Alt+← / →, Ctrl+Alt+↑ / ↓).

@@ -744,7 +744,7 @@ body.side-collapsed .side-sep { margin: 8px 6px; }
 
 /* ---------- Shorts ---------- */
 
-.shorts-page { position: relative; height: calc(var(--view-h, 100vh) - var(--titlebar) - 14px); }
+.shorts-page { position: relative; height: calc(100vh - var(--titlebar) - 14px); }
 .shorts-feed { height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; }
 .shorts-feed::-webkit-scrollbar { display: none; }
 .short-slide { height: 100%; scroll-snap-align: center; scroll-snap-stop: always; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 10px 0 18px; }
@@ -1024,7 +1024,7 @@ body.on-shorts .mini { opacity: 0; pointer-events: none; transform: translateY(c
 .player.floating.in-short { z-index: 20; border-radius: 0; box-shadow: none; background: #000; }
 [data-theme="classic"] .player.floating.mini { border-radius: 10px; }
 .player-frame { aspect-ratio: 16 / 9; }
-.watch.theater .player-frame { aspect-ratio: auto; height: min(calc(var(--view-h, 100vh) - 150px), 56.25vw); }
+.watch.theater .player-frame { aspect-ratio: auto; height: min(calc(100vh - 150px), 56.25vw); }
 .player webview.engine { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; background: #000; display: flex; }
 .player webview.engine.hidden-video { opacity: 0; }
 .player.has-poster .player-poster { z-index: 1; }
@@ -1082,9 +1082,10 @@ body.on-watch .banner-slot, body.on-shorts .banner-slot { display: none; }
 .update-dot { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); flex: none; }
 
 /* ==========================================================================
-   Spatial Glass — YouTube as a floating visionOS-style window in a dim room.
-   The window is one large pane of warm, frosted glass with a specular rim; the
-   tab bar floats to its left as an "ornament", and a grabber bar sits below.
+   Spatial Glass — YouTube's Apple Vision Pro look on Windows. The app window
+   itself is the glass: on Windows 11 the desktop shows through, blurred
+   (acrylic), under a warm grey tint. A lighter sidebar column, recessed search,
+   glass chips, and a tab-bar ornament when the sidebar is closed.
    ========================================================================== */
 
 [data-theme="spatial"] {
@@ -1101,83 +1102,55 @@ body.on-watch .banner-slot, body.on-shorts .banner-slot { display: none; }
   --rainbow: conic-gradient(from 200deg, rgba(255, 255, 255, .85), rgba(255, 255, 255, .22), rgba(255, 255, 255, .7), rgba(255, 255, 255, .18), rgba(255, 255, 255, .85));
   --rainbow-line: linear-gradient(90deg, #FF0033, #FF0033);
   --r-card: 22px; --r-thumb: 12px; --r-chrome: 22px;
-  --titlebar: 72px; --side-w: 216px;
-  /* Window placement in the room. */
-  --win-r: 44px;
-  --sx-l: clamp(96px, 8.4vw, 210px); --sx-r: clamp(30px, 5vw, 150px);
-  --sx-t: clamp(46px, 7vh, 118px); --sx-b: clamp(58px, 8.6vh, 132px);
-  --glass-tint: linear-gradient(180deg, rgba(164, 154, 144, .30) 0%, rgba(140, 131, 122, .27) 40%, rgba(124, 116, 108, .26) 100%);
+  --titlebar: 68px; --side-w: 216px;
+  --glass-tint: linear-gradient(180deg, rgba(150, 140, 130, .26) 0%, rgba(128, 120, 112, .24) 45%, rgba(112, 105, 98, .26) 100%);
   --rim: linear-gradient(150deg, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, .10) 22%, rgba(255, 255, 255, .03) 50%, rgba(255, 255, 255, .08) 78%, rgba(255, 255, 255, .32) 100%);
   --ease-out: cubic-bezier(.16, 1, .3, 1);
-  --view-h: calc(100vh - var(--sx-t) - var(--sx-b));
   color-scheme: dark;
 }
 
 /* Pass-through in the other themes. */
 .stage { display: contents; }
-.room, .orn, .grabber { display: none; }
+.orn { display: none; }
 
 body.spatial { background: var(--bg-solid); }
 body.spatial .backdrop { display: none; }
 
-/* ---------- Room ---------- */
+/* ---------- The window: the app window itself is the glass ---------- */
 
-body.spatial .room { display: block; position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #1E1B18; }
-.room > svg { position: absolute; inset: -1.5%; width: 103%; height: 103%; transition: opacity .6s var(--ease); animation: roomBreath 38s ease-in-out infinite alternate; }
-.room-drag { position: absolute; inset: 0; -webkit-app-region: drag; }
-@keyframes roomBreath { from { transform: scale(1) translate3d(0, 0, 0); } to { transform: scale(1.018) translate3d(-.4%, -.3%, 0); } }
-
-[data-env="dim"] .room > svg { opacity: 0; }
-[data-env="dim"] body.spatial .room {
+/* Glass: the page is see-through and Windows draws blurred acrylic of the desktop behind it. */
+[data-env="glass"], [data-env="glass"] body.spatial { background: transparent !important; }
+[data-env="dim"] body.spatial {
   background:
-    radial-gradient(60% 50% at 50% -10%, rgba(214, 190, 160, .22), transparent 70%),
-    radial-gradient(40% 60% at 100% 55%, rgba(226, 201, 166, .12), transparent 70%),
-    linear-gradient(180deg, #2B2723, #1A1715);
+    radial-gradient(70% 55% at 30% -10%, rgba(214, 190, 160, .16), transparent 70%),
+    linear-gradient(180deg, #45403B, #2E2A27);
 }
-[data-env="desktop"], [data-env="desktop"] body.spatial { background: transparent !important; }
-[data-env="desktop"] .room > svg { display: none; }
-[data-env="desktop"] body.spatial .room { background: rgba(14, 12, 10, .30); }
-[data-env="desktop"] body.spatial .stage { --glass-tint: linear-gradient(180deg, rgba(70, 65, 60, .58), rgba(54, 50, 46, .62)); }
-
-/* ---------- The window ---------- */
-
-body.spatial > *:not(.room) { -webkit-app-region: no-drag; }
 
 body.spatial .stage {
-  display: block; position: fixed; z-index: 2;
-  left: var(--sx-l); right: var(--sx-r); top: var(--sx-t); bottom: var(--sx-b);
-  border-radius: var(--win-r); overflow: hidden; isolation: isolate;
+  display: block; position: fixed; inset: 0; z-index: 2; overflow: hidden; isolation: isolate;
   transform: translateZ(0); /* containing block for the window's own fixed layers */
   background: var(--glass-tint);
-  -webkit-backdrop-filter: blur(56px) saturate(1.45) brightness(1.08);
-  backdrop-filter: blur(56px) saturate(1.45) brightness(1.08);
-  box-shadow: 0 50px 110px rgba(0, 0, 0, .52), 0 14px 34px rgba(0, 0, 0, .30);
-  animation: winIn .9s var(--ease-out) both;
+  animation: winIn .6s var(--ease-out) both;
 }
-/* Specular rim: bright on the top-left edge where the room light hits, faint elsewhere. */
-body.spatial .stage::after {
-  content: ""; position: absolute; inset: 0; z-index: 60; border-radius: inherit; padding: 1.25px; pointer-events: none;
-  background: var(--rim);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
-}
-/* Soft sheen across the top of the pane. */
+/* A soft sheen across the top of the pane, the way light catches glass. */
 body.spatial .stage::before {
-  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit;
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
   background:
-    radial-gradient(120% 70% at 22% -18%, rgba(255, 255, 255, .11), transparent 58%),
-    radial-gradient(80% 60% at 100% 110%, rgba(0, 0, 0, .10), transparent 60%);
+    radial-gradient(110% 60% at 20% -20%, rgba(255, 255, 255, .10), transparent 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, .03), transparent 30%);
 }
-@keyframes winIn { from { opacity: 0; transform: translateY(22px) scale(.975); } to { opacity: 1; transform: translateZ(0); } }
+@keyframes winIn { from { opacity: 0; } to { opacity: 1; } }
 
 body.spatial .shell { z-index: 1; }
 
 /* Title bar inside the window */
 body.spatial .titlebar {
   background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none;
-  height: var(--titlebar); padding: 0 22px 0 18px; gap: 16px;
-  grid-template-columns: minmax(190px, 1fr) minmax(220px, 400px) minmax(150px, 1fr) 0;
+  height: var(--titlebar); padding: 0 0 0 16px; gap: 16px;
+  grid-template-columns: minmax(190px, 1fr) minmax(220px, 440px) minmax(150px, 1fr) auto;
 }
-body.spatial .tb-window-space { width: 0; }
+body.spatial .tb-window-space { width: 138px; align-self: start; height: 48px; }
+body.spatial.win-fullscreen .tb-window-space { width: 0; }
 body.spatial .tb-left { gap: 6px; }
 body.spatial .tb-left > .icon-btn:first-child { width: 44px; height: 44px; }
 body.spatial .nav-btn:disabled { display: none; }
@@ -1191,7 +1164,7 @@ body.spatial .tb-avatar:hover { transform: scale(1.06); }
 
 /* Recessed search field */
 body.spatial .search-box {
-  max-width: 400px; height: 42px; background: rgba(0, 0, 0, .17);
+  max-width: 440px; height: 42px; background: rgba(0, 0, 0, .17);
   box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, .26), inset 0 -.5px 0 rgba(255, 255, 255, .14), inset 0 0 0 .5px rgba(255, 255, 255, .04);
 }
 body.spatial .search-box:focus-within { background: rgba(0, 0, 0, .24); box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, .3), 0 0 0 1.5px rgba(255, 255, 255, .45); }
@@ -1209,9 +1182,8 @@ body.spatial #main {
   -webkit-mask-image: linear-gradient(to bottom, transparent calc(var(--titlebar) - 20px), #000 calc(var(--titlebar) - 2px));
   mask-image: linear-gradient(to bottom, transparent calc(var(--titlebar) - 20px), #000 calc(var(--titlebar) - 2px));
 }
-body.spatial.side-collapsed #main, body.spatial.on-watch #main { padding-left: 26px; }
+body.spatial.side-collapsed #main, body.spatial.on-watch #main, body.spatial.on-shorts #main { padding-left: 100px; }
 body.spatial.on-shorts #main { padding-bottom: 0; }
-body.spatial .shorts-page { height: calc(var(--view-h) - var(--titlebar) - 18px); }
 body.spatial #main::-webkit-scrollbar { width: 14px; }
 body.spatial #main::-webkit-scrollbar-thumb { background-color: transparent; border-width: 5px; }
 body.spatial #main:hover::-webkit-scrollbar-thumb { background-color: rgba(255, 255, 255, .22); }
@@ -1222,7 +1194,7 @@ body.spatial #main::-webkit-scrollbar-track { margin: calc(var(--titlebar) + 4px
 body.spatial .sidebar {
   top: 0; bottom: 0; left: 0; width: var(--side-w); border-radius: 0;
   padding: var(--titlebar) 12px 18px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .035));
+  background: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .045));
   -webkit-backdrop-filter: none; backdrop-filter: none;
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, .07);
   transition: transform .5s var(--ease-out), opacity .35s;
@@ -1296,16 +1268,17 @@ body.spatial .chip.on.gazed, body.spatial .btn.primary.gazed { background-image:
 
 body.spatial .orn {
   display: flex; flex-direction: column; gap: 6px; position: fixed; z-index: 30; padding: 8px;
-  left: calc(var(--sx-l) - 26px - 60px);
-  top: calc(var(--sx-t) + (100vh - var(--sx-t) - var(--sx-b)) / 2);
+  left: 16px; top: calc(50% + var(--titlebar) / 2);
   border-radius: 32px;
-  background: linear-gradient(180deg, rgba(150, 140, 130, .34), rgba(120, 112, 104, .30));
-  -webkit-backdrop-filter: blur(36px) saturate(1.5) brightness(1.08); backdrop-filter: blur(36px) saturate(1.5) brightness(1.08);
-  box-shadow: 0 24px 50px rgba(0, 0, 0, .45), 0 6px 14px rgba(0, 0, 0, .25);
+  background: linear-gradient(180deg, rgba(150, 140, 130, .40), rgba(120, 112, 104, .36));
+  -webkit-backdrop-filter: blur(30px) saturate(1.5); backdrop-filter: blur(30px) saturate(1.5);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, .35), 0 4px 12px rgba(0, 0, 0, .2);
   transform: translateY(-50%);
-  animation: ornIn .8s .18s var(--ease-out) both;
-  transition: box-shadow .3s;
+  transition: opacity .35s, transform .5s var(--ease-out);
+  animation: ornIn .7s .1s var(--ease-out) both;
 }
+/* With the sidebar open the same sections are already there, so the ornament steps aside. */
+body.spatial:not(.side-collapsed):not(.on-watch):not(.on-shorts) .orn { opacity: 0; transform: translate(-24px, -50%); pointer-events: none; animation: none; }
 body.spatial .orn::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.2px; pointer-events: none; background: var(--rim);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
@@ -1326,28 +1299,6 @@ body.spatial .orn::after {
 }
 /* Look at the tab bar and it opens up to show names, like visionOS. */
 body.spatial .orn:hover .orn-label, body.spatial .orn.peek .orn-label { max-width: 140px; opacity: 1; padding-right: 18px; transition-delay: .06s, .1s, .06s; }
-
-/* ---------- Grabber ---------- */
-
-body.spatial .grabber {
-  display: flex; align-items: center; justify-content: center; position: fixed; z-index: 30; height: 28px;
-  left: calc(var(--sx-l) + (100vw - var(--sx-l) - var(--sx-r)) / 2); top: calc(100vh - var(--sx-b) + 14px);
-  transform: translateX(-50%);
-  animation: grabIn .8s .35s var(--ease-out) both;
-}
-@keyframes grabIn { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translateX(-50%); } }
-.grab-bar {
-  width: 118px; height: 10px; border-radius: 6px; -webkit-app-region: drag;
-  background: rgba(214, 206, 198, .55); box-shadow: 0 2px 8px rgba(0, 0, 0, .25), inset 0 .5px 0 rgba(255, 255, 255, .4);
-  transition: width .4s var(--spring), background .3s;
-}
-.grabber:hover .grab-bar { width: 134px; background: rgba(236, 230, 224, .72); }
-.grab-dot {
-  position: absolute; left: -26px; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%;
-  background: rgba(214, 206, 198, .55); box-shadow: 0 2px 8px rgba(0, 0, 0, .25), inset 0 .5px 0 rgba(255, 255, 255, .4);
-  transition: transform .35s var(--spring), background .25s;
-}
-.grab-dot:hover { transform: scale(1.6); background: rgba(236, 230, 224, .8); }
 
 /* ---------- Floating pieces: mini player, menus, dialogs ---------- */
 
@@ -1380,15 +1331,12 @@ body.spatial .thumb-progress div, body.spatial .preview-bar div { background: #F
 
 /* ---------- Settings preview card ---------- */
 
-[data-preview="spatial"] .theme-preview {
-  background: radial-gradient(70% 60% at 50% 0%, #4a433c, #221e1b 75%);
-}
-[data-preview="spatial"] .tp-bar { left: 14%; right: 6%; top: 12%; height: 12%; background: rgba(176, 166, 156, .40); border-radius: 8px 8px 0 0; }
-[data-preview="spatial"] .tp-side { left: 4%; top: 34%; bottom: 34%; width: 6%; border-radius: 99px; background: rgba(176, 166, 156, .45); }
-[data-preview="spatial"] .tp-cards { left: 14%; right: 6%; top: 24%; bottom: 14%; padding: 6%; background: rgba(150, 140, 130, .32); border-radius: 0 0 10px 10px; }
-[data-preview="spatial"] .tp-cards i { background: rgba(255, 255, 255, .28); }
-[data-preview="spatial"] .tp-pill { left: 46%; bottom: 5%; width: 16%; height: 4%; background: rgba(230, 222, 214, .7); }
+[data-preview="spatial"] .theme-preview { background: linear-gradient(160deg, #8a8078, #5d5650 60%, #4a4440); }
+[data-preview="spatial"] .tp-bar { background: rgba(255, 255, 255, .10); }
+[data-preview="spatial"] .tp-side { background: rgba(255, 255, 255, .14); }
+[data-preview="spatial"] .tp-cards i { background: rgba(255, 255, 255, .30); }
+[data-preview="spatial"] .tp-pill { background: #fff; }
 
 @media (prefers-reduced-motion: reduce) {
-  body.spatial .stage, body.spatial .orn, body.spatial .grabber, .room > svg { animation: none; }
+  body.spatial .stage, body.spatial .orn { animation: none; }
 }
