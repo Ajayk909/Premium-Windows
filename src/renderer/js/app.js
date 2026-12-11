@@ -5,6 +5,7 @@ import { settings, library } from './state.js';
 import * as player from './player.js';
 import * as engine from './engine.js';
 import './preview.js';
+import * as spatial from './spatial.js';
 import { homeView } from './views/home.js';
 import { searchView, attachSearchBox } from './views/search.js';
 import { watchView } from './views/watch.js';
@@ -84,12 +85,18 @@ miniVideoSlot.addEventListener('click', () => openWatch());
 
 const backdrop = h('div.backdrop', h('div.blob.b1'), h('div.blob.b2'), h('div.blob.b3'), h('div.blob.b4'), h('div.leak'));
 
-document.body.append(backdrop, titlebar, h('div.shell', sidebar, main), miniShell);
+// Spatial Glass puts the whole app in one floating glass window inside a room. In the other
+// themes the stage is just a pass-through (display: contents).
+const stage = h('div.stage', titlebar, h('div.shell', sidebar, main));
+
+document.body.append(backdrop, spatial.room, stage, spatial.ornament, spatial.grabber, miniShell);
+spatial.init({ stage, main, go, current: () => currentEntry() });
 
 // ---------- Theming ----------
 
 const THEMES = [
-  { id: 'pearl', name: 'Pearl Glass', sub: 'Default' },
+  { id: 'spatial', name: 'Spatial Glass', sub: 'Default' },
+  { id: 'pearl', name: 'Pearl Glass', sub: 'Light glass' },
   { id: 'classic', name: 'Classic', sub: 'Clean white' },
   { id: 'daylight', name: 'Daylight', sub: 'Red & white' },
   { id: 'midnight', name: 'Midnight Glass', sub: 'Dark' }
@@ -101,11 +108,14 @@ export function applyTheme() {
   const root = document.documentElement;
   root.dataset.theme = name;
   root.dataset.glass = name === 'classic' ? '0' : '1';
-  root.classList.toggle('dark', name === 'midnight' || name === 'pearl-evening');
+  root.classList.toggle('dark', name === 'midnight' || name === 'pearl-evening' || name === 'spatial');
+  spatial.apply(name === 'spatial');
   requestAnimationFrame(() => {
     const cs = getComputedStyle(root);
     const ink = cs.getPropertyValue('--ink').trim() || '#1C1D24';
-    api.call('win:titlebar', '#00000000', root.classList.contains('dark') ? '#FFFFFF' : ink).catch(() => {});
+    const bg = cs.getPropertyValue('--bg-solid').trim() || '#F1F1F6';
+    const isSpatial = name === 'spatial';
+    api.call('win:titlebar', '#00000000', root.classList.contains('dark') ? '#FFFFFF' : ink, isSpatial ? 40 : 56, bg).catch(() => {});
   });
   player.refreshAmbient();
 }
@@ -206,6 +216,7 @@ function updateChrome() {
   }
   document.body.classList.toggle('on-watch', entry?.name === 'watch');
   document.body.classList.toggle('on-shorts', entry?.name === 'shorts');
+  spatial.sync(section || entry?.name);
   syncPlayerPlacement();
 }
 
@@ -354,7 +365,7 @@ function toggleSidebar() {
 state.on('library', debounce(renderSidebar, 400));
 state.on('settings', (key) => {
   if (['autoplay', 'captionSize', 'dataSaver', 'ambient'].includes(key)) player.refreshSettings();
-  if (key === 'theme' || key === 'eveningMode') applyTheme();
+  if (key === 'theme' || key === 'eveningMode' || key === 'environment') applyTheme();
 });
 
 function debounce(fn, ms) {
@@ -509,6 +520,8 @@ state.on('settings', (k) => { if (k === 'name') renderAvatar(); });
 
 async function boot() {
   await state.load();
+  // Spatial Glass is the new default look; switch to it once, after that the choice is yours.
+  if (!settings.spatialIntro) { state.set('theme', 'spatial'); state.set('spatialIntro', true); }
   document.body.classList.toggle('side-collapsed', !!settings.sidebarCollapsed);
   applyTheme();
   attachSearchBox(searchSlot, ctx);

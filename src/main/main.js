@@ -31,9 +31,10 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     show: false,
-    backgroundColor: '#ECEDF3',
+    backgroundColor: (store.get('winMaterial') || 'none') !== 'none' ? '#00000000' : (store.get('winBg') || '#1E1B18'),
+    ...(process.platform === 'win32' && (store.get('winMaterial') || 'none') !== 'none' ? { backgroundMaterial: store.get('winMaterial') } : {}),
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#00000000', symbolColor: '#1C1D24', height: TITLEBAR_HEIGHT },
+    titleBarOverlay: { color: '#00000000', symbolColor: store.get('titlebar')?.symbol || '#FFFFFF', height: store.get('titlebar')?.height || 40 },
     icon: path.join(here, '..', 'renderer', 'assets', 'icon.png'),
     webPreferences: {
       preload: path.join(here, '..', 'preload.cjs'),
@@ -216,10 +217,30 @@ function registerSharedIpc() {
   handle('roku:cast', (ip, id, t) => roku.cast(ip, id, t));
 
   // Window
-  handle('win:titlebar', (color, symbol) => {
-    if (win && !win.isDestroyed() && process.platform === 'win32') win.setTitleBarOverlay({ color, symbolColor: symbol, height: TITLEBAR_HEIGHT });
+  handle('win:titlebar', (color, symbol, height, bg) => {
+    const h = Math.round(+height) || TITLEBAR_HEIGHT;
+    if (win && !win.isDestroyed() && process.platform === 'win32') win.setTitleBarOverlay({ color, symbolColor: symbol, height: h });
     nativeTheme.themeSource = symbol.toLowerCase() === '#ffffff' ? 'dark' : 'light';
+    // Remember the theme's colours so the next launch opens without a flash.
+    store.set('titlebar', { symbol, height: h });
+    if (bg && /^#[0-9a-f]{6}$/i.test(bg)) {
+      store.set('winBg', bg);
+      if (win && !win.isDestroyed() && (store.get('winMaterial') || 'none') === 'none') win.setBackgroundColor(bg);
+    }
   });
+  // Spatial Glass "Your desktop": Windows 11 acrylic behind a see-through page.
+  handle('win:material', (material) => {
+    const m = ['acrylic', 'mica', 'none'].includes(material) ? material : 'none';
+    store.set('winMaterial', m);
+    if (!win || win.isDestroyed() || process.platform !== 'win32') return;
+    try {
+      win.setBackgroundColor(m === 'none' ? (store.get('winBg') || '#ECEDF3') : '#00000000');
+      win.setBackgroundMaterial?.(m);
+    } catch (e) { console.warn('[material]', e.message); }
+  });
+  handle('win:minimize', () => win?.minimize());
+  handle('win:maximize', () => { if (!win) return; if (win.isMaximized()) win.unmaximize(); else win.maximize(); });
+  handle('win:close', () => win?.close());
   handle('win:fullscreen', (on) => win?.setFullScreen(!!on));
   handle('win:isFullscreen', () => !!win?.isFullScreen());
   handle('win:pin', (on) => win?.setAlwaysOnTop(!!on, 'floating'));

@@ -7,7 +7,8 @@ import { on as onState } from '../state.js';
 import { account, onAccount, signIn, signOut, importAll, cancel, ytAccount, ytConnectDialog, ytSignOut } from '../account.js';
 
 const THEMES = [
-  { id: 'pearl', name: 'Pearl Glass', sub: 'Default' },
+  { id: 'spatial', name: 'Spatial Glass', sub: 'Default' },
+  { id: 'pearl', name: 'Pearl Glass', sub: 'Light glass' },
   { id: 'classic', name: 'Classic', sub: 'Clean white' },
   { id: 'daylight', name: 'Daylight', sub: 'Red & white' },
   { id: 'midnight', name: 'Midnight Glass', sub: 'Dark' }
@@ -75,6 +76,7 @@ export function settingsView(_params, ctx) {
           accountCard(),
           group('Appearance', 'palette',
             themes,
+            settings.theme === 'spatial' ? row('Environment', 'What the glass window floats in. "Your desktop" needs Windows 11.', select('environment', [['room', 'Living room'], ['dim', 'Dim studio'], ['desktop', 'Your desktop']], () => ctx.applyTheme())) : null,
             row('Evening mode', 'Pearl Glass turns smoky after 8 pm', sw('eveningMode', () => ctx.applyTheme())),
             row('Ambient mode', 'A soft glow from the video behind the player', sw('ambient')),
             row('Hover previews', 'Rest the mouse on a thumbnail to preview it', sw('hoverPreviews')),

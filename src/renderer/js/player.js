@@ -401,16 +401,31 @@ function park() {
   Object.assign(el.style, { left: '-10000px', top: '0px', width: '320px', height: '180px' });
 }
 
+// Optional clip area (Spatial Glass keeps the player inside its glass window).
+let clipFn = null;
+export function setClip(fn) { clipFn = fn; lastRect = ''; }
+
 let lastRect = '';
 function place() {
-  if (document.fullscreenElement === el) return;
+  if (document.fullscreenElement === el) { el.style.clipPath = ''; el.style.webkitMaskImage = ''; el.style.maskImage = ''; lastRect = ''; return; }
   if (!slot || !slot.isConnected) { park(); lastRect = ''; return; }
   const r = slot.getBoundingClientRect();
   if (!r.width || !r.height) { park(); lastRect = ''; return; }
-  const key = `${r.left}|${r.top}|${r.width}|${r.height}`;
+  const c = P.mode === 'mini' ? null : clipFn?.();
+  const key = `${r.left}|${r.top}|${r.width}|${r.height}|${c ? `${c.left}|${c.top}|${c.right}|${c.bottom}` : ''}`;
   if (key === lastRect) return;
   lastRect = key;
   Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  if (c) {
+    // Sides and bottom are cut cleanly; the top fades out under the window's bar, the same
+    // way the page content does.
+    const t = c.top - r.top, b = Math.max(0, r.bottom - c.bottom);
+    const l = Math.max(0, c.left - r.left), rr = Math.max(0, r.right - c.right);
+    el.style.clipPath = b || l || rr ? `inset(0px ${rr}px ${b}px ${l}px)` : '';
+    const fade = t > -2 ? `linear-gradient(to bottom, transparent ${t - 20}px, #000 ${t - 2}px)` : '';
+    el.style.webkitMaskImage = fade;
+    el.style.maskImage = fade;
+  } else { el.style.clipPath = ''; el.style.webkitMaskImage = ''; el.style.maskImage = ''; }
 }
 
 function follow() {

@@ -28,7 +28,9 @@ const libraryDefaults = () => ({
 });
 
 const settingsDefaults = () => ({
-  theme: 'pearl',
+  theme: 'spatial',
+  spatialIntro: false,
+  environment: 'room', // Spatial Glass backdrop: room | dim | desktop
   eveningMode: true,
   ambient: true,
   ambientStrength: 0.65,

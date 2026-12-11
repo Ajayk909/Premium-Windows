@@ -43,16 +43,35 @@ export function homeView() {
     return list.filter((v) => !have.has(v.id) && allowed(v) && !v.isShort && v.title);
   }
 
+  // The Shorts shelf goes after two full rows, however many columns fit.
+  function shelfAt() {
+    const n = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length;
+    return (n > 1 ? n : 4) * 2;
+  }
+
+  // Keep the shelf right after the second full row, also when the window is resized.
+  let shelfEl = null;
+  function placeShelf() {
+    if (!shelfEl?.isConnected) return;
+    const cards = grid.querySelectorAll(':scope > .vcard');
+    const at = shelfAt();
+    if (cards.length > at) { if (shelfEl.nextElementSibling !== cards[at]) grid.insertBefore(shelfEl, cards[at]); }
+    else if (grid.lastElementChild !== shelfEl) grid.append(shelfEl);
+  }
+  new ResizeObserver(() => requestAnimationFrame(placeShelf)).observe(grid);
+
   function add(list) {
     const fresh = keep(list);
     for (const v of fresh) {
       items.push(v);
       grid.append(videoCard(v));
-      if (!shelfShown && items.length === 8 && chip === 'All' && !settings.hideShortsOnHome) {
-        shelfShown = true;
-        grid.append(shortsShelf());
-      }
     }
+    if (!shelfShown && items.length && chip === 'All' && !settings.hideShortsOnHome) {
+      shelfShown = true;
+      shelfEl = shortsShelf();
+      grid.append(shelfEl);
+    }
+    placeShelf();
     return fresh.length;
   }
 
