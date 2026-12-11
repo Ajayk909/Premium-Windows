@@ -5,6 +5,7 @@ import { settings, library } from './state.js';
 import * as player from './player.js';
 import * as engine from './engine.js';
 import './preview.js';
+import './fx.js';
 import * as spatial from './spatial.js';
 import { homeView } from './views/home.js';
 import { searchView, attachSearchBox } from './views/search.js';
