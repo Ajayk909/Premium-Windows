@@ -10,8 +10,10 @@ import { BrowserWindow, session } from 'electron';
 import crypto from 'node:crypto';
 import { PARTITION, CHROME_UA } from './ytsession.js';
 
-const SIGNIN_URL = 'https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&hl=en'
-  + '&continue=' + encodeURIComponent('https://www.youtube.com/signin?action_handle_signin=true&app=desktop&hl=en&next=' + encodeURIComponent('https://www.youtube.com/'));
+// A normal desktop sign-in URL. The old one used uilel=3 (Google's stripped-down "embedded"
+// login UI), which gets the most scrutiny and is where "this browser may not be secure" shows up.
+const SIGNIN_URL = 'https://accounts.google.com/ServiceLogin?service=youtube&hl=en'
+  + '&continue=' + encodeURIComponent('https://www.youtube.com/');
 
 const ses = () => session.fromPartition(PARTITION);
 

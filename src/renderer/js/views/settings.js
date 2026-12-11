@@ -5,7 +5,7 @@ import { importTakeout } from './subs.js';
 import { castDialog } from './cast.js';
 import { on as onState } from '../state.js';
 import { ambientSlider } from '../spatial.js';
-import { account, onAccount, signIn, signOut, importAll, cancel, ytAccount, ytConnectDialog, ytSignOut } from '../account.js';
+import { account, onAccount, signIn, signOut, importAll, cancel, ytAccount, ytSignIn, ytConnectDialog, ytSignOut } from '../account.js';
 
 const THEMES = [
   { id: 'spatial', name: 'Spatial Glass', sub: 'Default' },
@@ -183,7 +183,9 @@ export function settingsView(_params, ctx) {
           : 'Sign in once to stop “confirm you’re not a bot” and get your own recommendations on Home and Up next.',
         ytAccount.signedIn
           ? h('button.btn.ghost.small', { onclick: () => { if (confirm('Sign out of YouTube in the player?')) ytSignOut(); } }, 'Sign out')
-          : h('button.btn.primary.small', { onclick: () => ytConnectDialog() }, ic('you', 16), 'Use my browser\'s sign-in')));
+          : h('div.yt-signin-btns',
+              h('button.btn.primary.small', { disabled: ytAccount.busy, onclick: () => ytSignIn() }, ytAccount.busy ? h('span.spinner.tiny') : ic('you', 16), ytAccount.busy ? 'Opening…' : 'Sign in to YouTube'),
+              h('button.btn.ghost.small', { onclick: () => ytConnectDialog() }, 'Use a cookies file instead'))));
     };
     draw();
     const off = onAccount(() => { if (g.isConnected) draw(); else off(); });
