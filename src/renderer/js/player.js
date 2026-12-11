@@ -380,10 +380,14 @@ document.body.append(el);
 export function mount(container, mode) {
   slot = container;
   P.mode = mode;
-  el.classList.toggle('mini', mode === 'mini');
+  el.classList.toggle('as-mini', mode === 'mini');
   el.classList.toggle('in-short', mode === 'short');
   el.classList.add('placed');
+  const wasParked = el.classList.contains('parked');
+  el.classList.remove('parked');
   place();
+  // Coming back into view: make sure the picture is moving again, not just the sound.
+  if (wasParked) setTimeout(() => engine.kick(), 120);
   if (!placeRaf) placeRaf = requestAnimationFrame(follow);
   updateAmbientLoop();
 }
@@ -392,13 +396,16 @@ export function unmount(container) {
   if (container && container !== slot) return;
   slot = null;
   P.mode = 'none';
-  el.classList.remove('placed', 'mini', 'in-short');
+  el.classList.remove('placed', 'as-mini', 'in-short');
   park();
 }
 
 function park() {
-  // Keep the page alive (and the sound playing) but out of sight.
-  Object.assign(el.style, { left: '-10000px', top: '0px', width: '320px', height: '180px' });
+  // Keep the page alive (and the sound playing) but out of sight. It stays inside the window
+  // (just invisible and behind everything): Chromium stops drawing and slows down a player
+  // that is moved off-screen, which made the mini player black and videos slow to start.
+  Object.assign(el.style, { left: '0px', top: '0px', width: '320px', height: '180px', clipPath: '', maskImage: '', webkitMaskImage: '' });
+  el.classList.add('parked');
 }
 
 // Optional clip area (Spatial Glass keeps the player inside its glass window).
@@ -411,6 +418,7 @@ function place() {
   if (!slot || !slot.isConnected) { park(); lastRect = ''; return; }
   const r = slot.getBoundingClientRect();
   if (!r.width || !r.height) { park(); lastRect = ''; return; }
+  el.classList.remove('parked');
   const c = P.mode === 'mini' ? null : clipFn?.();
   const key = `${r.left}|${r.top}|${r.width}|${r.height}|${c ? `${c.left}|${c.top}|${c.right}|${c.bottom}` : ''}`;
   if (key === lastRect) return;
@@ -429,7 +437,7 @@ function place() {
 }
 
 function follow() {
-  place();
+  try { place(); } catch (e) { console.warn('[player] place', e); }
   placeRaf = slot ? requestAnimationFrame(follow) : 0;
 }
 park();

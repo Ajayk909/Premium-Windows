@@ -20,6 +20,17 @@ const isDev = !app.isPackaged;
 // One copy of the app at a time; a second launch just focuses the first window.
 if (!app.requestSingleInstanceLock()) app.quit();
 
+// Smooth playback: never let Chromium slow down or stop drawing the hidden YouTube player
+// (it otherwise throttles it while it waits off to the side between pages, which made videos
+// start slowly and the mini player go black with only sound). Use the GPU fully.
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+app.commandLine.appendSwitch('ignore-gpu-blocklist');
+app.commandLine.appendSwitch('enable-gpu-rasterization');
+app.commandLine.appendSwitch('enable-zero-copy');
+app.commandLine.appendSwitch('disable-features', 'BackgroundVideoTrackOptimization,IntensiveWakeUpThrottling,ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes');
+
 let win;
 const store = new Store(app.getPath('userData'));
 

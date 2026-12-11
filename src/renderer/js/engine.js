@@ -136,6 +136,8 @@ export function setQuality(height) { run(`__prm.quality(${JSON.stringify(height 
 export function setCaptions(track, size = 0) { run(`__prm.captions(${JSON.stringify(track ? track.lang + (track.auto ? ':asr' : '') : null)}, ${+size})`); }
 export function setLoop(on) { run(`__prm.loop(${!!on})`); }
 export function pip() { if (apiReady) webview.executeJavaScript('__prm.pip()', true).catch(() => {}); }
+/** Re-start the picture if the video is playing but no new frames are being drawn. */
+export function kick() { run('__prm.kick()'); }
 export function setVisible(on) { webview.classList.toggle('hidden-video', !on); }
 
 // ---------- Messages from the page ----------

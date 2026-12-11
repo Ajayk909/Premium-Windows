@@ -41,6 +41,24 @@ function inject() {
     });
   } catch (e) {}
 
+  // ---------- Smooth 4K/8K ----------
+  // YouTube picks AV1 when the browser says it can play it. Without a graphics card that decodes
+  // AV1 in hardware, 4K/8K AV1 is decoded on the CPU and stutters badly. Until the GPU has
+  // confirmed hardware AV1, say no, so YouTube sends VP9 (hardware-decoded on most PCs).
+  try {
+    let av1 = false;
+    const probe = navigator.mediaCapabilities && navigator.mediaCapabilities.decodingInfo({
+      type: 'media-source',
+      video: { contentType: 'video/mp4; codecs="av01.0.12M.08"', width: 3840, height: 2160, bitrate: 20000000, framerate: 60 }
+    });
+    if (probe) probe.then((r) => { av1 = !!(r && r.supported && r.powerEfficient); }).catch(() => {});
+    const blocked = (t) => !av1 && /av01/i.test(String(t || ''));
+    const nativeIsType = MediaSource.isTypeSupported.bind(MediaSource);
+    MediaSource.isTypeSupported = (t) => (blocked(t) ? false : nativeIsType(t));
+    const nativeCan = HTMLMediaElement.prototype.canPlayType;
+    HTMLMediaElement.prototype.canPlayType = function (t) { return blocked(t) ? '' : nativeCan.call(this, t); };
+  } catch (e) {}
+
   // ---------- Windows media flyout ----------
   // YouTube's page registers next/previous with Windows' media controls; send those to Premium
   // instead, so they follow Premium's queue and autoplay.
@@ -108,6 +126,19 @@ function inject() {
     captions(lang, size) { captionLang = lang || null; captionSize = size || 0; applyCaptions(); },
     loop(on) { loopOn = !!on; },
     stop() { call('stopVideo'); wantId = null; },
+    // If the sound plays but the picture is frozen or black, a tiny seek makes the decoder draw
+    // again. Only done when frames really stopped, so a healthy video is never interrupted.
+    kick() {
+      const v = V();
+      if (!v || v.paused || !v.getVideoPlaybackQuality) return;
+      const before = v.getVideoPlaybackQuality().totalVideoFrames;
+      setTimeout(() => {
+        try {
+          if (v.paused) return;
+          if (v.getVideoPlaybackQuality().totalVideoFrames === before) v.currentTime = v.currentTime + 0.01;
+        } catch (e) {}
+      }, 600);
+    },
     pip() { const v = V(); if (!v) return; if (document.pictureInPictureElement) document.exitPictureInPicture(); else v.requestPictureInPicture(); }
   };
 
