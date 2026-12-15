@@ -4,6 +4,23 @@ import { h, ic, api, nav, toast, avatar, videoRow, menu, saveDialog, linkify, fo
 import * as player from '../player.js';
 import { lib, library, settings, set, allowed, blockChannel } from '../state.js';
 import { castDialog } from './cast.js';
+import { sparkle } from '../fx.js';
+
+// ---------- Little celebrations ----------
+let fxNext = null;
+function celebrate(kind, { likeBtn, subBtn, laterBtn }) {
+  const dark = document.documentElement.classList.contains('dark');
+  const colors = dark ? ['#ffffff', '#ffd6e0', '#c7d2fe', '#fde68a'] : ['#ff3b5c', '#6366f1', '#f59e0b', '#10b981'];
+  if (kind === 'like' && likeBtn?.isConnected) {
+    likeBtn.classList.add('fx-pop');
+    sparkle(likeBtn.querySelector('svg'), { count: 10, colors, spread: 30 });
+  } else if (kind === 'sub' && subBtn?.isConnected) {
+    subBtn.classList.add('fx-ring-bell');
+    sparkle(subBtn, { count: 14, colors, spread: 48 });
+  } else if (kind === 'later' && laterBtn?.isConnected) {
+    laterBtn.classList.add('fx-pop');
+  }
+}
 
 export function watchView(params) {
   const P = player.P;
@@ -54,6 +71,7 @@ export function watchView(params) {
     const subBtn = ch ? h('button.subscribe' + (subscribed ? '.on' : ''), subscribed ? [ic('bell', 18), 'Subscribed'] : 'Subscribe') : null;
     subBtn?.addEventListener('click', () => {
       const now = lib.toggleSubscribe(ch);
+      if (now) fxNext = 'sub';
       toast(now ? `Subscribed to ${ch.name}` : `Unsubscribed from ${ch.name}`);
       renderInfo();
     });
@@ -61,7 +79,7 @@ export function watchView(params) {
     const liked = lib.isLiked(v.id), disliked = lib.isDisliked(v.id);
     const likeBtn = h('button.pill-btn.left' + (liked ? '.on' : ''), { title: 'I like this' }, ic(liked ? 'likeOn' : 'like', 20), h('span', d?.likes || 'Like'));
     const dislikeBtn = h('button.pill-btn.right' + (disliked ? '.on' : ''), { title: 'I dislike this' }, ic(disliked ? 'dislikeOn' : 'dislike', 20), h('span.dislike-count'));
-    likeBtn.addEventListener('click', () => { lib.toggleLike(P.current); toast(lib.isLiked(v.id) ? 'Added to Liked videos' : 'Removed from Liked videos'); renderInfo(); });
+    likeBtn.addEventListener('click', () => { if (!lib.isLiked(v.id)) fxNext = 'like'; lib.toggleLike(P.current); toast(lib.isLiked(v.id) ? 'Added to Liked videos' : 'Removed from Liked videos'); renderInfo(); });
     dislikeBtn.addEventListener('click', () => { lib.toggleDislike(P.current); renderInfo(); });
     if (settings.showDislikes) {
       api.call('yt:dislikes', v.id).then((r) => {
@@ -70,11 +88,12 @@ export function watchView(params) {
     }
 
     const wl = lib.inWatchLater(v.id);
+    const laterBtn = h('button.pill-btn' + (wl ? '.on' : ''), { title: 'Watch later', onclick: () => { const saved = lib.toggleWatchLater(P.current); if (saved) fxNext = 'later'; toast(saved ? 'Saved to Watch later' : 'Removed from Watch later'); renderInfo(); } }, ic('clock', 20), h('span', wl ? 'Saved' : 'Later'));
     const actions = h('div.watch-actions',
       h('div.pill-group', likeBtn, h('span.pill-divider'), dislikeBtn),
       h('button.pill-btn', { onclick: (e) => shareMenu(e.currentTarget) }, ic('share', 20), h('span', 'Share')),
       h('button.pill-btn', { onclick: () => saveDialog(P.current) }, ic('save', 20), h('span', 'Save')),
-      h('button.pill-btn' + (wl ? '.on' : ''), { title: 'Watch later', onclick: () => { toast(lib.toggleWatchLater(P.current) ? 'Saved to Watch later' : 'Removed from Watch later'); renderInfo(); } }, ic('clock', 20), h('span', wl ? 'Saved' : 'Later')),
+      laterBtn,
       h('button.pill-btn', { title: 'Cast to TV', onclick: () => castDialog(P.current) }, ic('cast', 20), h('span', 'Cast')),
       h('button.pill-btn.round', { title: 'More', onclick: (e) => moreMenu(e.currentTarget) }, ic('moreH', 20))
     );
@@ -86,6 +105,8 @@ export function watchView(params) {
       subBtn) : h('div.watch-channel');
 
     info.append(h('div.watch-bar', channelBlock, actions));
+    // A small celebration for the button you just pressed (it was re-rendered, so animate the new one).
+    if (fxNext) { const kind = fxNext; fxNext = null; requestAnimationFrame(() => celebrate(kind, { likeBtn, subBtn, laterBtn })); }
 
     // Description card
     const desc = d?.description || '';

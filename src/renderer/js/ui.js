@@ -266,6 +266,12 @@ export function menu(items, anchor, opts = {}) {
   if (y + mh > innerHeight - 8) y = Math.max(8, r.top - mh - 6);
   m.style.left = x + 'px';
   m.style.top = y + 'px';
+  // Grow out of whatever opened it: origin at the button, items arriving one after another.
+  const below = y >= r.bottom - 1;
+  const ax = (r.left + r.right) / 2 - x;
+  m.style.transformOrigin = `${Math.max(14, Math.min(mw - 14, ax))}px ${below ? 0 : mh}px`;
+  m.style.setProperty('--menu-dy', below ? '-6px' : '6px');
+  [...m.children].forEach((c, i) => c.style.setProperty('--i', String(Math.min(i, 12))));
   openMenu = m;
   setTimeout(() => {
     const off = (e) => { if (!m.contains(e.target)) { closeMenu(); document.removeEventListener('mousedown', off, true); } };
